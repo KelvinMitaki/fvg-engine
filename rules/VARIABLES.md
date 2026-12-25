@@ -1,9 +1,9 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3` (2026-12-25)
-Companion to `rules/RULES.md` v0.3. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.1` (2026-12-25)
+Companion to `rules/RULES.md` v0.3.1. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
-Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **OPEN** = needs user decision or data.
+Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
 ---
 
@@ -12,8 +12,8 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | ID | Parameter | Default | Sweep / alternatives | Notes |
 |---|---|---|---|---|
 | A1 | Clock | `America/New_York` | — | DST automatic; logs also UTC + server |
-| A2 | `session_asia_start_ny` (FX) | 17:00 | 18:00 for assets with 18:00 open | Asian never traded |
-| A3 | `session_dead_zone` | 00:00–01:00 | — | No entries |
+| A2 | `session_asia` (FX) | 17:00–00:59 NY | 18:00–00:59 for assets with 18:00 open | Asian never traded; ends 00:59 |
+| A3 | `session_trade_start_ny` | 01:00 | — | Pre-London starts 01:00 (no dead zone; Asian ends 00:59) |
 | A4 | `session_windows` | pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13 | — | Allowed entries 01:00–13:00 NY |
 | A5 | `session_end_inclusive` | false | true | Half-open windows |
 | A6 | `fomc_window` | 14:31–15:00 | — | Only after press conference |
@@ -48,13 +48,13 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | C5 | `htf_opposing_include_reclaimed` | true | false | Does a reclaimed opposing zone still block? |
 | C6 | `htf_fvg_min_age_bars` / `max_age_bars` | 0 / lookback | — | Optional setup age filter |
 | C7 | `htf_setup_multi_tap_arms` | true | false | Each re-touch arms again |
-| C8 | `htf_fvg_wickthrough_blocks_entry` | false | true | Open question #4 (RULES §12.A) |
+| C8 | `htf_wickthrough_policy` | `closed_bars_only` | `wait_htf_close`, `wait_return_inside` | LTF trigger may fire while the HTF candle is still open and price is beyond the FVG low (default, trader decision); data picks the variant |
 
 ## D. DOL
 
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
-| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low | all untaken weekly/monthly extremes | Open question #2 (anchors) |
+| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low | all untaken weekly/monthly extremes | Default adopted; daily highs/lows later with more context/data/backtesting |
 | D2 | `dol_min_rr` | 3.0 | 2.5, 3.0, 4.0 | Room check before entry |
 | D3 | `post_dol_classifier` | TBD | features: closes beyond, displacement/ADR, time beyond, no opposing close, counter-MSS absent | Open question (RULES §4.4) |
 | D4 | `post_dol_continuation_enabled` | true | false | Whether to allow post-purge setups at all |
@@ -64,7 +64,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
 | E1 | `entry_variants_enabled` | V1, V2, V3 | each on/off; V4 post-news | Does M15 fallback help or dilute? |
-| E2 | `entry_fvg_window` | `since_htf_tap` | `since_mss_swing`, `last_N_bars`, `any_valid` | Open question #3 |
+| E2 | `entry_fvg_window` | `since_htf_tap` | `since_mss_swing`, `last_N_bars`, `any_valid` | Default adopted |
 | E3 | `entry_fvg_max_age_bars` | 0 (none) | 10, 20, 50 | Age limit for entry FVG |
 | E4 | `noise_metric` | `efficiency_ratio` | whipsaw count, bar-overlap ratio, ATR5/ATR15 | Quantify "noisy M5" for V3 |
 | E5 | `noise_lookback_bars` | 24 | 12, 24, 50 | Noise window |
@@ -73,12 +73,12 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | E8 | `post_news_revert_mode` | `atr_ratio` | time-based, volatility z-score | Quantify M1→M5 revert |
 | E9 | `post_news_atr_ratio_threshold` | 0.5 | 0.3, 0.5, 0.7 | Switch back to 5m |
 | E10 | `sl_tolerance_pips` | 1 | 0, 1, 2 | 8→9 pip allowance |
-| E11 | `retracement_entry_mode` | `limit_order` | `wait_close_at_level`, `wait_new_trigger` | Open question #5 |
+| E11 | `retracement_entry_mode` | `limit_order` | `wait_close_at_level`, `wait_new_trigger` | Default adopted |
 | E12 | `retracement_expiry_bars` | 0 (none) | 5, 10, 20 | Timeout for retracement wait |
 | E13 | `prewindow_handling` | `retracement_entry` | `wait_for_sweep` (A/B test) | Open research branch (§6.6) |
 | E14 | `reentry_old_mss_allowed` | true | false | Re-entry rule |
 | E15 | `reentry_fvg_tf` | M5 or M15 | — | New FVG requirement |
-| E16 | `reentry_sl_window` | since stop-out | original MSS expansion | Open question #6 |
+| E16 | `reentry_sl_window` | `since_stopout` | `original_mss_expansion` | Trader decision: recompute lowest OB from stop-out to new trigger |
 
 ## F. SL sizing (ADR-based)
 
@@ -95,7 +95,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
 | G1 | `risk_per_trade_pct` | 0.5 | 0.25, 0.5, 0.75, 1.0 | Sizing |
-| G2 | `risk_basis` | equity at entry | balance, day-start equity | Open (#7) |
+| G2 | `risk_basis` | equity at entry | balance, day-start equity | Default adopted |
 | G3 | `tp_rr` | 3.0 | 2.5, 3.0, 4.0 | User asked which RR is best |
 | G4 | `use_dol_as_tp_if_farther` | false | true | Research: TP at DOL if >3R |
 | G5 | `be_trigger_r` | 2.0 | 1.5, 2.0, 2.5, off | BE at 2R rule |
@@ -105,9 +105,9 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | G9 | `max_daily_loss_pct` | 1.5 | 1.0, 1.5, 2.0 | User-specified 1.5% |
 | G10 | `win_stops_day` | true | false | Rule |
 | G11 | `be_counts_as_loss` | false | — | Rule (BE excluded) |
-| G12 | `max_open_positions` | 1 | 2, N | Open (#10) |
-| G13 | `daily_reset_time_ny` | 00:00 | 01:00, broker midnight | Open (#7) |
-| G14 | `forced_news_close_loss_counts` | true | false | Open (#7) |
+| G12 | `max_open_positions` | 1 | 2, N | Default adopted |
+| G13 | `daily_reset_time_ny` | 00:00 | 01:00, broker midnight | Default adopted |
+| G14 | `forced_news_close_loss_counts` | true | false | Default adopted |
 | G15 | `non_tp_profit_stops_day` | false | true | Consistent with post-news continuation |
 
 ## H. News
@@ -124,8 +124,10 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | H8 | `ppi_speed_metric` / threshold | TBD | post-release range/ATR | If speed-gated |
 | H9 | `other_news_block` | false | true | Jobless claims/PMI/PCE etc. |
 | H10 | `news_calendar_fail_mode` | `fail_closed` | `fail_open` | Missing feed |
-| H11 | `fomc_day_morning_entries_allowed` | true (proposed) | false | Open (#8) |
-| H12 | `nfp_cpi_pre_news_entries_scope` | `any_before_T_minus_30` | `london_only` | Open (#9) |
+| H11 | `fomc_day_morning_entries_allowed` | true | false | Trader decision: normal 01:00–13:00 entries allowed |
+| H12 | `nfp_cpi_pre_news_entry_window` | `london_02_05` | `any_before_cutoff` (research) | Trader decision: London session 02:00–05:00 NY only pre-news; no pre-London/lunch/NY pre-news |
+| H13 | `fomc_flat_before_ny` | 14:00 | 14:00, 14:25 | Trader decision: all positions closed before 14:00 NY |
+| H14 | `fomc_skip_if_day_win` | true | false | Trader decision: if the day already hit 1:3RR, do not trade FOMC |
 
 ## I. Multi-asset selection
 

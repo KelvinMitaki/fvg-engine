@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3`.
+Version: `v0.3.1-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.1`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.1 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -16,7 +16,7 @@ The trader clarified the authoritative model after the screenshots were shared. 
 | 1 | HTF bias set included 1W and 1D (plus 4H/3H/2H/1H) | **H4, H3, H2, H1 only** (weekly/daily removed from HTF) |
 | 2 | PD arrays included `FVG + OB` confluence zones; OB used for context | **FVG-only model**; OB used **only** to place the SL (`sl below/above body of lowest/highest OB`) |
 | 3 | IOFED was a recurring pattern term | **Not part of the model**; removed |
-| 4 | Asian session allowed but lower probability (downgrade) | **Asian session is NEVER traded** (FX: 17:00–00:00 NY) |
+| 4 | Asian session allowed but lower probability (downgrade) | **Asian session is NEVER traded** (FX: 17:00–00:59 NY) |
 | 5 | DOL included daily, equal, and session highs/lows | **DOL = weekly highs/lows and monthly highs/lows only** (daily excluded for now) |
 | 6 | Counter-HTF tolerance (t074), lower-TF overriding higher-TF (t083), one-sided condition (t015), no-HTF-tap after liquidity taken (t020) | Not in the authoritative model; **one-sided** subsumed by opposing-FVG rule; **t020/no-tap and t074/t083 exceptions superseded** unless reconfirmed |
 | 7 | Reversal / "turtle soup" setups discussed | **Continuation setups only**; no reversal/turtle-soup trades |
@@ -25,7 +25,7 @@ The trader clarified the authoritative model after the screenshots were shared. 
 | 10 | Per-instrument SL caps inferred from screenshots (USDCHF ~9, USDCAD 8, NZDUSD 8, EURUSD 9, GBPUSD 11.7, USDJPY 20.8) | Replaced by **3–5 day average daily range → planned SL**; screenshot numbers become calibration sanity checks |
 | 11 | Max 3 entries/day (1 win stop; 2 retries) | **Win stops day; 3 losses or 1.5% cumulative stops day; BEs don't count**; trade count itself not capped |
 | 12 | News blocks for jobless claims, PMI, PCE, etc. observed in screenshots | **High-impact set = FOMC, NFP, CPI, PPI (conditional)**; other releases no longer block by default |
-| 13 | Session labels approximate (London 2–5 AM, lunch 5–6, NY 8:30–11, late NY 13–15) | Exact NY windows: pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13; nothing after 13:00 except FOMC 14:31–15:00; 00:00–01:00 dead |
+| 13 | Session labels approximate (London 2–5 AM, lunch 5–6, NY 8:30–11, late NY 13–15) | Exact NY windows: Asian 17:00–00:59; pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13; nothing after 13:00 except FOMC 14:31–15:00 |
 | 14 | Invalidation only when HTF FVG closed beyond | Also **setup invalidated when price reaches DOL** |
 | 15 | "No opposing FVG formed during the drop" (t015) as a separate filter | Subsumed by the opposing-FVG lookback check |
 | 16 | Live futures charts used for some screenshots ("we prioritise futures") | Deferred data-source issue; FX profile will use Pepperstone CFDs |
@@ -47,6 +47,16 @@ The trader clarified the authoritative model after the screenshots were shared. 
 | Retries / daily limits | **Resolved** (0.5% risk; win stops; 3 losses or 1.5%; BE excluded; re-entry rule). Reset time/basis OPEN |
 | Grading | **Resolved** — post-hoc, excluded from logic |
 | IOFED | **Resolved** — not part of the model |
+
+### v0.3.1 clarifications (trader answers to the open rule questions)
+
+- **Asian session** runs **17:00–00:59 NY** for FX (the 00:00–01:00 "dead zone" is gone; entries start 01:00).
+- **HTF FVG wick-through** while the forming HTF candle is still open does **not** invalidate — the LTF trigger may fire; `htf_wickthrough_policy` = `closed_bars_only` (default) / `wait_htf_close` / `wait_return_inside` will be decided by data.
+- **Re-entry SL** on a reused MSS is recomputed from the **stop-out bar** to the new trigger (`reentry_sl_window = since_stopout`).
+- **FOMC day:** normal morning entries 01:00–13:00 allowed; all positions flat **before 14:00 NY**; if the day already hit a 1:3RR win → stop the day, do not trade FOMC; otherwise FOMC entries 14:31–15:00 after the press conference.
+- **NFP/CPI:** pre-news entries **only in the London session 02:00–05:00 NY**; exit at 1:3RR or close at T−30min; post-news from T+5min on M1.
+- All remaining defaults (FVG precision, DOL anchors/touch, entry-FVG window, retracement mechanics, daily reset/risk basis, concurrent positions, PPI rule) were adopted.
+- **Daily highs/lows as DOL** are explicitly deferred (revisit later with more context/data/backtesting).
 
 ### What the corpus is still used for
 

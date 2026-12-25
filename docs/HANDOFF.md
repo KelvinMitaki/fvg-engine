@@ -3,27 +3,27 @@
 Date: 2026-12-25 (updated after the trader's authoritative v0.3 rule clarifications)
 Purpose: preserve the context and decisions from the strategy discussion and the corpus review.
 
-## 1. The strategy (authoritative — see `rules/RULES.md` v0.3)
+## 1. The strategy (authoritative — see `rules/RULES.md` v0.3.1)
 
-Full normative rules are in **`rules/RULES.md` v0.3**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
+Full normative rules are in **`rules/RULES.md` v0.3.1**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
 
 - **FVG-only continuation model.** No reversal/turtle-soup setups, no IOFED, no `FVG+OB` confluence zones. Order blocks are used **only** to place the stop loss.
 - **Definitions (mechanical):**
   - FVG = 3-candle imbalance: bullish when `low(c3) > high(c1)` (close of c3 above c1 high), zone `[high(c1), low(c3)]`; bearish mirror. Gaps are not FVGs.
-  - Invalidation = same-TF candle **closes beyond the zone**; a wick through remains valid; unlimited reclaims while valid.
+  - Invalidation = same-TF candle **closes beyond the zone**; a wick through remains valid; unlimited reclaims while valid. Validity is judged on closed HTF bars; the LTF trigger may fire while the HTF candle is still forming and price is beyond the FVG low (`htf_wickthrough_policy = closed_bars_only` default; `wait_htf_close` / `wait_return_inside` are research variants).
   - MSS/BOS = 3-candle swing high/low (middle high > neighbours), later candle **closes** above the swing wick; no expiry; long-wick exception deferred.
   - OB = down candle (bull) / up candle (bear); SL below/above the body of the lowest/highest OB formed before the MSS expansion.
   - HTF = **H4, H3, H2, H1 only** (weekly/daily removed).
-  - DOL = **weekly and monthly highs/lows only** (daily excluded for now); setup invalidated when price reaches DOL.
+  - DOL = **weekly and monthly highs/lows only** now; daily highs/lows can be revisited later with more context/data/backtesting. Setup invalidated when price reaches DOL.
 - **Flow:** no opposing HTF FVG (lookback, start 300 bars/TF) → wait for a valid HTF FVG on any HTF → wait for price to trade into it → entry-TF MSS + qualifying FVG (M5+M5, M5+M15, M15+M15 when M5 noisy; M1+M1 post-news) → entry at signal close; retracement waits only for (1) DOL closer than 3R or (2) price already beyond planned SL distance +1 pip → SL at lowest/highest OB body → TP 1:3RR → BE at 2R.
 - **SL sizing:** derived from the asset's 3–5 day average daily range (e.g. EURUSD ~8 pips when ADR ~50; scales with ADR); 1 pip tolerance.
-- **Risk / daily limits:** 0.5% per trade; one 3RR win stops the day; 3 losses or 1.5% cumulative stops the day; breakevens do not count. Re-entry: new MSS or reused old MSS + new M5/M15 FVG.
-- **Sessions (NY local time):** Asian never traded; entries 01:00–13:00 (pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13); nothing after 13:00 except FOMC press-conference window 14:31–15:00. "EST" = NY local clock (UTC−4 summer / UTC−5 winter).
-- **News:** high-impact = FOMC (decision + press conference), NFP, CPI, PPI (conditional). Never during release. NFP/CPI: pre-news entries allowed until T−30, close open trade at T−30 if no 3RR, resume ≥T+5 on M1. FOMC: only after 14:30 press conference, earliest 14:31, stop looking 15:00. PPI: may hold through; pre-PPI entry at least 1h before.
+- **Risk / daily limits:** risk 0.5% of equity at entry; one 3RR win stops the day; 3 losses or 1.5% of day-start equity stops the day; breakevens do not count. Reset 00:00 NY. Re-entry: new MSS or reused old MSS + new M5/M15 FVG; SL on a reused-MSS re-entry is recomputed from the stop-out bar to the new trigger.
+- **Sessions (NY local time):** Asian 17:00–00:59 never traded; entries 01:00–13:00 (pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13); nothing after 13:00 except FOMC press-conference window 14:31–15:00. "EST" = NY local clock (UTC−4 summer / UTC−5 winter).
+- **News:** high-impact = FOMC (decision + press conference), NFP, CPI, PPI (conditional). Never during release. NFP/CPI: pre-news entries **only during the London session 02:00–05:00 NY** (no pre-London, no lunch/NY pre-news); exit at 1:3RR or T−30min; resume ≥T+5 on M1. FOMC: normal morning entries 01:00–13:00 allowed; all positions closed before 14:00 NY; if the day already hit a 1:3RR win, skip FOMC; otherwise trade after the press conference 14:31–15:00. PPI: may hold through; pre-PPI entry at least 1h before.
 - **Multi-asset:** when several assets trigger together, choose the one with the largest movement ("pronunciation"); metric to be calibrated.
 - **Grading:** assigned after the fact by the trader; not part of the EA logic.
 
-Open rule questions are listed in `rules/RULES.md` §12.A; calibrated variables in `rules/VARIABLES.md`.
+All rule decisions are resolved (defaults adopted where not explicitly answered); remaining items are calibrations in `rules/RULES.md` §12.B and deferred items in §12.C. Parameters in `rules/VARIABLES.md`.
 
 ## 2. Accounts / profiles
 
@@ -52,9 +52,9 @@ Open rule questions are listed in `rules/RULES.md` §12.A; calibrated variables 
 
 ## 5. Open items — see `rules/RULES.md` §12
 
-A. Rule decisions pending from the trader (FVG precision, DOL anchors, entry-FVG age, HTF wick-through while HTF candle forms, retracement mechanics, re-entry SL, daily reset/basis, FOMC-day morning entries, concurrent positions).
-B. Calibrations via backtest (`rules/VARIABLES.md` §K — SL/ADR multiplier, TP RR, loss limits, HTF lookback scope, noise thresholds, post-DOL classifier, multi-asset metric, PPI gating, retracement mode/expiry).
-C. Deferred: indices/metals/oil profiles, futures vs CFD data, broker bar alignment, Friday/holiday handling, calendar fail mode, spread/slippage.
+A. Rule decisions: all resolved (trader answers + defaults adopted, `rules/RULES.md` §12.A). No blocking rule question remains.
+B. Calibrations via backtest (`rules/VARIABLES.md` §K — SL/ADR multiplier, TP RR, loss limits, HTF lookback scope, noise thresholds, post-DOL classifier, multi-asset metric, PPI gating, wick-through policy, retracement expiry, pre-window handling).
+C. Deferred: indices/metals/oil profiles, daily highs/lows as future DOL extension, futures vs CFD data, broker bar alignment, Friday/holiday handling, calendar fail mode, spread/slippage.
 
 ## 6. Session / project move
 

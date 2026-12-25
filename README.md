@@ -2,7 +2,7 @@
 
 Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert Advisor, developed and forward-tested locally on macOS against broker demo accounts.
 
-**Status:** pre-implementation — FX rulebook frozen at `v0.3` from the trader's authoritative clarifications; next is the FX EA + candidate logging. First profile: **FX (M5 confirmation)**. Indices (M1 MSS), metals and oil follow after FX is nailed down.
+**Status:** pre-implementation — FX rulebook frozen at `v0.3.1` from the trader's authoritative clarifications; next is the FX EA + candidate logging. First profile: **FX (M5 confirmation)**. Indices (M1 MSS), metals and oil follow after FX is nailed down.
 
 ## Decisions so far
 
@@ -17,7 +17,7 @@ Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert
 
 ## Layout
 
-- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3`).
+- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3.1`).
 - `rules/VARIABLES.md` — parameter registry: defaults, sweep ranges, hypothesis-per-variable and experiment matrix.
 - `rules/EVIDENCE.md` — evidence synthesis from the 83-thread Discord review corpus + v0.2 → v0.3 reconciliation (superseded screenshot-derived assumptions).
 - `docs/HANDOFF.md` — summary of decisions and context so far.
