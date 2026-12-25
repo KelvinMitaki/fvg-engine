@@ -34,4 +34,8 @@
 - MQL5 toolchain verified: `scripts/compile_mql5.sh <file>` copies `src/mql5/<file>` into `MQL5/Experts/FVGEngine/` and compiles via `MetaEditor64.exe /portable` using the bundled Wine (invoked through a temp `.bat`; direct `/compile:` args are dropped by this Wine build). Compiled clean: `FVGProbe.mq5` → `FVGProbe.ex5`.
 - Journal output path: `.../MetaTrader 5/MQL5/Files/` (relative `FileOpen` names land here).
 - Running an EA: drag from Navigator → Expert Advisors → `FVGEngine` onto a chart and enable the **Algo Trading** toolbar button. Compiled `.ex5` files already in `MQL5/Experts/FVGEngine/` appear after Navigator refresh (right-click → Refresh).
+- Probe run 2026-12-25 (`MQL5/Files/fvg_probe.tsv`): demo/hedging, USD, balance 50,000, leverage 1:400, terminal build 6410, trade allowed + expert allowed. Server time offset `server_minus_gmt_min=120` (UTC+2 winter). All 7 FX symbols exist with plain names, `stops_level=0`, floating spread. MT5 calendar API works on demo (`CalendarValueHistory` returned 83 values, err=0; high-importance events present).
+- Market was closed for Christmas at probe time (last tick `2026.12.24 21:55` server), so observed spreads (0–4 points) are not representative; re-check during London/NY.
+- History depth in the probe snapshot was uneven/incomplete while MT5 was still syncing; verify full history before any Strategy Tester use.
+- Second-profile name check: `US30`, `US500`, `US2000`, `XAUUSD`, `XAGUSD`, `XPTUSD` exist; `US100` and `USOIL` did not match exact names (likely broker-specific names; resolve when we start that profile).
 

@@ -23,11 +23,11 @@ Conventions:
 
 ### 1.1 FX profile (CURRENT FOCUS)
 
-- Account: Pepperstone-Demo demo (Pepperstone Group Limited), USD, 1:400, hedging, balance $50,000
-- Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD
+- Account: Pepperstone-Demo demo (Pepperstone Group Limited), USD 50,000, 1:400, hedging; server clock UTC+2 in winter (verified by probe 2026-12-25). Login not stored in repo.
+- Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD — all exist with plain names (no suffix); 5 digits (USDJPY 3), contract 100k, min lot 0.01/step 0.01, stops level 0, floating spread.
 - Entry/confirmation timeframe: M5 [from initial description — confirm]
-- Sessions: London and New York only; no Asian session [confirm exact windows]
-- Broker symbol names/suffixes: TBD — `FVGProbe` run pending
+- Sessions: London and New York only; no Asian session [confirm exact windows; convert from server time (UTC+2 winter / UTC+3 summer) to EAT (UTC+3)]
+- Broker symbol names/suffixes: CONFIRMED plain names (probe 2026-12-25). Second-profile check: US30, US500, US2000, XAUUSD, XAGUSD, XPTUSD exist; US100 and USOIL names not found (resolve later).
 
 ### 1.2 Indices / metals / oil profile (DEFERRED)
 
