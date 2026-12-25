@@ -12,7 +12,8 @@ Legend for rule types:
 
 Conventions:
 
-- All times recorded in broker server time; EAT/local mapping added during setup.
+- Primary clock for all times in this rulebook, comments and journals: **New York time** (`America/New_York`) — UTC−5 (EST) in winter, UTC−4 (EDT) in summer, switching automatically on US DST rules (2nd Sunday in March 02:00 → 1st Sunday in November 02:00 local). Logs also carry raw UTC and broker server timestamps.
+- Broker server clock on Pepperstone-Demo: UTC+2 in winter (probe 2026-12-25). Never hardcode offsets; convert from UTC with DST rules (offline Python: `zoneinfo`, EA: US DST function).
 - `R` = initial risk per trade.
 - Every definition must be computable from closed bars (unless explicitly tick-based).
 - Rule IDs remain stable. Any rule change bumps the rulebook/config version.
@@ -26,7 +27,7 @@ Conventions:
 - Account: Pepperstone-Demo demo (Pepperstone Group Limited), USD 50,000, 1:400, hedging; server clock UTC+2 in winter (verified by probe 2026-12-25). Login not stored in repo.
 - Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD — all exist with plain names (no suffix); 5 digits (USDJPY 3), contract 100k, min lot 0.01/step 0.01, stops level 0, floating spread.
 - Entry/confirmation timeframe: M5 [from initial description — confirm]
-- Sessions: London and New York only; no Asian session [confirm exact windows; convert from server time (UTC+2 winter / UTC+3 summer) to EAT (UTC+3)]
+- Sessions: London and New York only; no Asian session [confirm exact windows, expressed in New York time (`America/New_York`)]
 - Broker symbol names/suffixes: CONFIRMED plain names (probe 2026-12-25). Second-profile check: US30, US500, US2000, XAUUSD, XAGUSD, XPTUSD exist; US100 and USOIL names not found (resolve later).
 
 ### 1.2 Indices / metals / oil profile (DEFERRED)
