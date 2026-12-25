@@ -6,3 +6,7 @@ __pycache__/
 
 data/*
 !data/.gitkeep
+
+# Downloaded Discord screenshots (large binaries; kept locally only)
+screenshots/discord/
+screenshots/inbox/

@@ -17,14 +17,17 @@ Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert
 
 ## Layout
 
-- `rules/RULES.md` — master rulebook, single source of truth (currently FX intake).
+- `rules/RULES.md` — master rulebook, single source of truth (currently FX evidence-based draft `v0.2-evidence`).
+- `rules/EVIDENCE.md` — evidence synthesis from the 83-thread Discord review corpus (rule citations, grading analysis, contradictions, open questions).
 - `docs/HANDOFF.md` — summary of decisions and context so far.
 - `docs/broker-demo-checklist.md` — broker/demo evaluation checklist.
 - `docs/mt5-mac-setup.md` — local MT5 install notes for macOS.
 - `src/mql5/` — Expert Advisor source (`FVGProbe.mq5` probe first).
 - `scripts/compile_mql5.sh` — compile an MQL5 source into the installed MT5 tree.
+- `scripts/discord_export.py` — Discord bot exporter (threads + screenshots).
+- `scripts/ocr_vision.swift`, `ocr_all.py`, `ocr_to_notes.py`, `ocr_digest.py` — local macOS Vision OCR pipeline for teal callouts.
 - `data/` — logs/analysis outputs (ignored by git).
-- `screenshots/` — reference examples (M1 MSS etc.).
+- `screenshots/` — reference examples (M1 MSS etc.; downloaded Discord images ignored by git).
 
 ## Next steps
 
