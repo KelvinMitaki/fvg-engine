@@ -23,11 +23,11 @@ Conventions:
 
 ### 1.1 FX profile (CURRENT FOCUS)
 
-- Account: TBD (demo broker/server/login)
+- Account: Pepperstone-Demo demo (Pepperstone Group Limited), USD, 1:400, hedging, balance $50,000
 - Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD
 - Entry/confirmation timeframe: M5 [from initial description — confirm]
 - Sessions: London and New York only; no Asian session [confirm exact windows]
-- Broker symbol names/suffixes: TBD after demo login
+- Broker symbol names/suffixes: TBD — `FVGProbe` run pending
 
 ### 1.2 Indices / metals / oil profile (DEFERRED)
 

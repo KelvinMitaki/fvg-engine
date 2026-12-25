@@ -21,13 +21,13 @@ Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert
 - `docs/HANDOFF.md` — summary of decisions and context so far.
 - `docs/broker-demo-checklist.md` — broker/demo evaluation checklist.
 - `docs/mt5-mac-setup.md` — local MT5 install notes for macOS.
-- `src/mql5/` — Expert Advisor source (to be built).
+- `src/mql5/` — Expert Advisor source (`FVGProbe.mq5` probe first).
+- `scripts/compile_mql5.sh` — compile an MQL5 source into the installed MT5 tree.
 - `data/` — logs/analysis outputs (ignored by git).
 - `screenshots/` — reference examples (M1 MSS etc.).
 
 ## Next steps
 
-1. Complete the FX rules in `rules/RULES.md` (unresolved items marked OPEN).
-2. Install MT5 for macOS and log in to a demo account; confirm the full symbol list.
-3. Build the first small MQL5 EA: symbol/timeframe probe + CSV logging skeleton.
-4. FX pipeline: HTF FVG/bias detector → M5 MSS/FVG trigger → risk/news/session guards → dry-run log → demo execution.
+1. Run `FVGProbe` on the demo terminal; read `fvg_probe.tsv` for symbol names, specs, history depth and calendar availability.
+2. Complete the FX rules in `rules/RULES.md` (unresolved items marked OPEN).
+3. FX pipeline: HTF FVG/bias detector → M5 MSS/FVG trigger → risk/news/session guards → dry-run log → demo execution.
