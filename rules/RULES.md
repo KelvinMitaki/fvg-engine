@@ -1,333 +1,562 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.2-evidence` (2026-12-25)
-Status: FX section evidence-based draft from 83 Discord trade reviews (weeks 6–18). Core model understood; exact algorithmic definitions and grading semantics remain OPEN pending user confirmation. Indices / metals / oil deferred.
+Version: `v0.3` (2026-12-25)
+Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
-Companion evidence map: `rules/EVIDENCE.md` (citations, quotes, grading analysis, contradictions).
+Companion documents:
+- `rules/VARIABLES.md` — every tunable parameter, default, sweep range and the hypothesis it tests.
+- `rules/EVIDENCE.md` — corpus evidence map with a **v0.2 → v0.3 reconciliation** table (what was superseded and why).
 
-Legend for rule types:
+Rule labels used throughout:
 
-- **H** = hard filter (deterministic yes/no)
-- **P** = parameter (tunable, default recorded)
-- **D** = currently discretionary (must become H/P or be dropped for full mechanical)
-- **OPEN** = not yet defined — needs user input
-- Evidence tags: **E-strong** = explicit in ≥3 threads or stated as a rule; **E-med** = 1–2 threads / inferred; **E-open** = not stated in corpus.
-
-Conventions:
-
-- Primary clock for all times in this rulebook, comments and journals: **New York time** (`America/New_York`) — UTC−5 (EST) in winter, UTC−4 (EDT) in summer, switching automatically on US DST rules (2nd Sunday in March 02:00 → 1st Sunday in November 02:00 local). Logs also carry raw UTC and broker server timestamps.
-- Broker server clock on Pepperstone-Demo: UTC+2 in winter (probe 2026-12-25). Never hardcode offsets; convert from UTC with DST rules (offline Python: `zoneinfo`, EA: US DST function).
-- The corpus was written with charts on UTC−4/UTC−5 and the trader writes "EST" year-round; all cited times are the trader's stated New York times, normalized to NY clock.
-- `R` = initial risk per trade.
-- Every definition must be computable from closed bars (unless explicitly tick-based).
-- Rule IDs remain stable. Any rule change bumps the rulebook/config version.
+- **RULE** — normative, implement exactly.
+- **P** — parameterized; value lives in `rules/VARIABLES.md`.
+- **OPEN** — not yet determined; needs a user decision or backtest calibration.
 
 ---
 
-## 0. Evidence base
+## Conventions
 
-- 83 Discord threads (t001–t083, weeks 6–18), 270 screenshots, OCR'd and reviewed; see `rules/EVIDENCE.md` §0.
-- Grade counts: A+ 35, A- 26, A plain 16, B+ 4, B+ plain 1, no grade 1 (t042).
-- Instruments: FX 40 (EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD, EURGBP), indices 26 (NQ/US100, ES/US500, US30, US2000, JP255, UK 100), metals 16 (XAUUSD, XAGUSD, XPTUSD), oil 1 (USOIL).
-- Entry timeframes observed: M1 for indices, M5 for FX/metals (M15/M1 occasionally for refinement).
-- The corpus is a **review journal**, not a formal spec: many rules are stated conversationally and some callouts contradict thread titles. Every inferred rule is tagged; unresolved items are in §16.
-
----
-
-## 1. Accounts & universe
-
-### 1.1 FX profile (CURRENT FOCUS)
-
-- Account: Pepperstone-Demo demo (Pepperstone Group Limited), USD 50,000, 1:400, hedging; server clock UTC+2 in winter (verified by probe 2026-12-25). Login not stored in repo.
-- Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD — all exist with plain names (no suffix); 5 digits (USDJPY 3), contract 100k, min lot 0.01/step 0.01, stops level 0, floating spread.
-- Entry/confirmation timeframe: **M5** [E-strong; t061 says indices are usually M1, FX/metals M5; M15 fallback in t014/t022/t025/t081].
-- Sessions: London and New York preferred; Asian session allowed but lower probability / downgraded (see §10). [E-strong]
-- Broker symbol names/suffixes: CONFIRMED plain names (probe 2026-12-25). Second-profile check: US30, US500, US2000, XAUUSD, XAGUSD, XPTUSD exist; US100 and USOIL names not found (resolve later).
-
-### 1.2 Indices / metals / oil profile (DEFERRED)
-
-- Account: TBD (demo broker/server/login)
-- Instruments: US30, US100, US500, US2000, XAUUSD, XAGUSD, XPTUSD, USOIL
-- Entry/confirmation timeframe:
-  - US30, US100, US500, US2000: **M1** [E-strong; t061]
-  - Gold, silver, platinum: **M5** [E-strong; t015, t025, t047, t069, t081]
-  - USOIL: **OPEN** (M1 or M5?)
-- M1 index MSS is currently discretionary; labelled `VALID` / `INVALID` screenshots needed to define mechanical criteria (§6.4).
-- Data source nuance: the trader sometimes uses **futures** charts for indices and even FX (t040 CHF futures; t066 "we prioritise futures"; t034 CFD charts differed). MT5 Pepperstone CFDs may not match; decide whether to accept CFD-only data or source futures. **OPEN**
+- **Clock:** all rules, sessions, news times and logs use **New York local time** (`America/New_York`). The trader writes "EST" year-round for this clock: UTC−4 during US daylight saving (Mar–Nov, EDT) and UTC−5 otherwise (Nov–Mar, EST). DST follows US rules (2nd Sunday in March 02:00 → 1st Sunday in November 02:00 local). Never hardcode an offset; convert broker server time → UTC → NY (`zoneinfo` offline; US DST function in the EA). Logs carry NY, UTC and broker server timestamps.
+- **Bars:** every pattern is evaluated on closed bars and confirmed at the close of the bar that completes it.
+- **Signal / entry time:** the close timestamp of the signal candle (the candle whose close satisfies the entry trigger). Session windows apply to this timestamp.
+- **`R`:** initial risk per trade = `|entry − initial SL|`.
+- **Direction:** long = bullish, short = bearish. Mirrors are always implied.
+- **Entry TF** = lower timeframe used for the entry trigger (M5 / M15 / M1 post-news).
+- **HTF** = H4, H3, H2, H1 only (see §4).
+- **Opposing FVG** = an FVG in the opposite direction to the intended trade on the HTF bias set.
+- **Numeric price:** use mid price for rule evaluation and logging; ask for long fills, bid for short fills.
+- Where this document conflicts with `EVIDENCE.md` (screenshot-derived), **this document wins**.
 
 ---
 
-## 2. Strategy overview (mechanical pipeline)
+## Glossary
 
-Observed top-down flow (E-strong across corpus; see `EVIDENCE.md` §1):
+| Term | Meaning |
+|---|---|
+| **FVG** | Fair Value Gap. Three-candle imbalance (§3.1). |
+| **MSS / BOS** | Market Structure Shift / Break of Structure — synonyms in this model (§3.5). |
+| **OB** | Order Block. Used **only** to place the stop loss (§3.6). |
+| **HTF / LTF** | Higher timeframe / lower timeframe. |
+| **SL** | Stop loss. |
+| **TP** | Take profit. |
+| **DOL** | Draw on liquidity — weekly / monthly highs and lows for now (§3.8, §5). |
+| **TF** | Timeframe. |
+| **Reclaimed FVG** | An FVG traded into multiple times (wicked through or not) that has never been invalidated (§3.3). |
+| **Purge** | Price went below a low or above a high. Reversal vs continuation is a separate question (§3.7). |
+| **Signal candle** | The candle whose close satisfies the entry trigger (§6.3). |
+| **Planned SL** | SL distance derived from the asset's 3–5 day average daily range (§7.2). |
 
-1. **HTF context** (§3): mark PD arrays (FVGs, FVG+OB) on 1D/4H/3H/2H/1H and liquidity levels/DOL (§4).
-2. **Bias** (§3): longs only when all opposing bearish HTF PD arrays are invalidated (candle close beyond zone); shorts mirror. One-sided market (no opposing FVG formed during the drop) strengthens the setup (t015).
-3. **Location** (§3–§5): wait for price to trade into the qualifying HTF FVG(+OB). Exception: if major liquidity was already purged and all opposing HTFs are invalidated, an entry may be taken without the HTF FVG tap (t020).
-4. **LTF confirmation** (§6): on entry TF (M5 FX/metals, M1 indices; M15/M1 fallback), wait for **BOS/MSS** + **FVG(+OB)**; enter on **candle close** or on retracement if SL too wide / 1:3RR not achievable.
-5. **Risk** (§7–§8): SL beyond last OB (or lowest OB / wick); TP fixed 1:3RR at DOL/next PD array, prioritizing low-hanging 1:3RR over ultimate DOL.
-6. **Management** (§8–§9): 0.5% risk; stop for day after win; up to 2 retries (3 entries/day); Asian session downgraded; avoid pre-news entries; news is manipulation fuel.
-
----
-
-## 3. Higher-timeframe environment & invalidation (FX)
-
-### 3.1 PD arrays and timeframes
-
-- **HTF-1 (H, E-strong)**: Mark PD arrays on **1D, 4H, 3H, 2H, 1H** (1W appears in t033/t042; 15m/5m for refinement in t002/t014/t025/t081).
-- **HTF-2 (H, E-strong)**: A PD array is an FVG, an OB, or an `fvg + OB` confluence zone (§5).
-- **HTF-3 (H, E-strong)**: Longs only when **all opposing bearish HTF FVGs (+OB) are invalidated**; shorts only when all opposing bullish HTF FVGs (+OB) are invalidated. Examples: t011, t019, t020, t023, t029, t038, t044, t046, t048, t052, t054, t060, t071, t078, t083.
-- **HTF-4 (H, E-strong)**: **Invalidation = candle close beyond the zone on the zone's timeframe** (not a wick). Evidence: t026 (wicked through 2hr/3hr zone but respected), t044 (4hr close), t052 (1:55 1hr close), t060 (2:55 close), t061 (1hr close), t083 (21:00 1hr close). Exact body/wick and full-zone vs FVG-part rule: **OPEN**.
-- **HTF-5 (H, E-strong)**: The last opposing HTF array is the "last line of defence" (t007, t011, t019, t020, t046, t052, t060); entry waits for its invalidation candle close (t052, t060).
-- **HTF-6 (H, E-med)**: **One-sided condition**: no opposing HTF FVG formed while price drops into the target FVG (t015: "no bearish fvgs were formed — strong indication price didn't want to go lower"). Exact lookback ("recent price range") **OPEN**.
-- **HTF-7 (H, E-med)**: Post-purge exception: if liquidity has already been taken (e.g., NY lows purged during Asian) **and** all opposing HTF FVGs are invalidated, entry may be taken without price trading to an HTF FVG (t020). If liquidity had not been taken, price must trade to an HTF FVG before entry (t020).
-- **HTF-8 (D, E-med)**: Counter-HTF tolerance: a higher-TF opposing array that is not yet invalidated may be disregarded if invalidated on all other HTFs and already traded to 3+ times (t074, graded A-). Needs mechanical threshold or removal. **OPEN**
-- **HTF-9 (D, E-med)**: Lower-TF evidence can override a still-valid higher-TF FVG (t083: short despite 4hr bullish FVG already traded to, because price failed to follow through and formed bearish 1hr FVG+OB). **OPEN** — clarify priority.
-
-### 3.2 Selection when multiple arrays exist
-
-- **HTF-10 (P, E-med)**: Next PD array in the direction of the trade is the target/DOL (t014, t047, t072); nearest qualifying array is used for entry (t012, t020, t033).
-- **HTF-11 (OPEN)**: Exact priority when multiple HTF FVGs overlap or stack; whether 3H/2H/1H arrays take precedence over 4H/1D; how far back to look.
+**Explicitly NOT part of the model** (do not implement): grading as a trading input, IOFED, `FVG + OB` confluence zones, reversal / turtle-soup setups, Asian-session trading, daily / equal / session highs & lows as DOL, trading during a high-impact news release.
 
 ---
 
-## 4. Liquidity and DOL (FX)
+## 1. Scope and accounts
 
-### 4.1 Tracked levels
-
-- **LIQ-1 (H, E-strong)**: Track and label: weekly/monthly/daily highs & lows; previous week/day highs & lows; equal highs/lows; session highs/lows (Asian, pre-London, London, London lunch, NY, late NY); all-time highs; news/CPI highs (t001, t003, t011, t012, t015, t017–t020, t023, t026, t030, t034, t036–t043, t046, t049, t051, t057, t060–t062, t064, t065, t069, t070, t073–t077, t079–t083).
-- **LIQ-2 (H, E-strong)**: **DOL** (draw on liquidity) = next level price is expected to draw toward; target selection prioritizes low-hanging liquidity/1:3RR over the ultimate DOL (§8).
-
-### 4.2 Purge / sweep
-
-- **LIQ-3 (H, E-strong)**: **Purge/sweep** = price trades beyond a tracked level (wick or body) and then rejects/returns. A sweep that reverses immediately is a "turtle soup" (t037, t038, t040). Multiple takes of the same level weaken the reversal case (t040).
-- **LIQ-4 (H, E-med)**: **Valid sweep** = price reverses immediately and expands in the prior direction after taking the level; hesitation/consolidation after the purge weakens the reversal case (t075).
-- **LIQ-5 (H, E-strong)**: **Post-purge continuation**: if a major level is purged and price shows no willingness to reverse / fails to return into the range, look for continuation setups in the purge direction (t015, t016, t027, t029, t036, t037, t044, t081, t083).
-- **LIQ-6 (H, E-med)**: **Double purge** possible (t044: Tuesday daily low purged on FOMC, price pulled back and closed in, no 4hr FVG formed, then continued previous direction); rare.
-- **LIQ-7 (H, E-strong)**: **Liquidity already taken before entry lowers quality**: A+ → A- (t030 weekly low purge before FVG; t042 weekly high purge + Asian; t040, t052) or A+ → B+ (t011 "liquidity DOL had already been taken"). A major low/high purge can also signal possible reversal (t052).
-- **LIQ-8 (H, E-strong)**: **DOL hit before entry** = downgrade A+ → A- (t003).
-- **LIQ-9 (OPEN)**: Exact "major" level list; minimum wick/close beyond to count as purge; time window after purge; measurable "aggressive continuation" / "lack of willingness"; equal-touch count; how to distinguish "purged and reversed" vs "purged and continued".
+- **Current focus: FX profile.** Instruments: EURUSD, GBPUSD, USDCAD, USDJPY, USDCHF, NZDUSD, AUDUSD.
+- **Broker:** Pepperstone-Demo, USD 50,000, leverage 1:400, hedging; server clock UTC+2 in winter (probe 2026-12-25). Symbol names are plain (no suffix); 5 digits (USDJPY 3).
+- **Indices, metals, oil:** deferred. Same core definitions; each asset class gets its own profile/config (entry TF for indices is M1 in the eventual profile). See §12.
+- **Grading** (`A+`, `A-`, `A plain`, `B+`, `B+ plain`) is assigned by the trader after the fact. It does **not** feed any EA decision, filter, or sizing rule and is excluded from this rulebook.
+- **Signal filter is FVG only.** Order blocks are used only to compute SL.
 
 ---
 
-## 5. FVG / OB definitions and states (working definitions — exact rules OPEN)
+## 2. Data model
 
-- **FVG-1 (H, E-open)**: Working definition: classic 3-candle imbalance. Bullish FVG = gap between candle 1 high and candle 3 low after an up-displacement; bearish FVG = gap between candle 1 low and candle 3 high after a down-displacement. **OPEN**: body-vs-wick gap, minimum size per TF, whether middle candle must be displacement.
-- **FVG-2 (H, E-open)**: Working definition: OB = last opposite-colour candle before the displacement leg (bullish OB = last down candle before up-move; bearish OB = last up candle before down-move). **OPEN**: exact candle selection and body-vs-wick boundaries.
-- **FVG-3 (H, E-strong)**: `fvg + OB` = confluence zone where FVG and OB overlap; drawn as a single rectangle. `plain fvg` = FVG without OB confluence (labels `4hr fvg` t015/t069, `2hr fvg` t019, `bearish 1hr fvg` t066/t073, `bearish 4hr fvg` t078, `1hr fvg` t054/t071). See §14 for "plain" in grades.
-- **FVG-4 (H, E-strong)**: Zone is confirmed/formed on the **close** of the candle that completes the pattern (`formed once the 21:00 candle closed`, `formed once the 2AM candle closed`, t011, t020, t044, t060, t081).
-- **FVG-5 (H, E-strong)**: **Touched/traded to** = price enters the zone (wick or body) and may reject; a zone can be tapped multiple times and still be respected (t019, t026, t028, t047, t049, t074, t077, t080, t081).
-- **FVG-6 (H, E-strong)**: **Invalidated** = candle close beyond the zone on its timeframe (§3.1 HTF-4). A wick through that closes back inside is not invalidation (t026).
-- **FVG-7 (H, E-med)**: **Reclaimed FVG** = FVG previously traded to but not invalidated, then traded to again and respected (t007, t060).
-- **FVG-8 (H, E-med)**: **GAP / volume imbalance** can act as FVG/PD array (t001 daily volume imbalance/GAP).
-- **FVG-9 (D, E-med)**: **IOFED** — verbatim in t002, t003, t011, t044, t047, t048, t049, t051, t053, t069, t071. Used when price taps the FVG and immediately rejects/expands (one-touch rejection). Best reading: **"in-and-out FVG"**. Confirm with user; decide if it is a required entry pattern or descriptive. **OPEN**
-- **FVG-10 (OPEN)**: How many touches weaken a zone; whether zones are redrawn/merged when overlapping; minimum gap size; zone expiry.
+### 2.1 Timeframes used
 
----
+| Purpose | Timeframes |
+|---|---|
+| HTF bias + HTF FVG setup | **H4, H3, H2, H1** (weekly and daily are removed from HTF) |
+| Entry trigger | **M5** (primary), **M15** (fallback), **M1** (post-news only) |
+| DOL levels | weekly highs/lows, monthly highs/lows (derived from D1 bars in NY calendar) |
 
-## 6. LTF confirmation and entry trigger (FX)
+### 2.2 Data hygiene
 
-### 6.1 Timeframe
-
-- **ENT-1 (H, E-strong)**: Entry TF = **M5 for FX/metals**, **M1 for indices** (t061: "indices is usually 1 min TF entries"; t026: drop to 1m when 5m lacks PD arrays; t002/t014/t022/t025/t081: 15m fallback/confirmation).
-- **ENT-2 (P, E-med)**: Use M15 when 5m has no qualifying FVG and 15m BOS+FVG is clean (t014, t022, t025, t081); use M1 when 5m lacks PD arrays during high volatility (t026) or for precision (t007, t031, t037, t044, t046, t057, t058, t061, t065, t066, t072, t073, t075, t079).
-
-### 6.2 BOS / MSS
-
-- **ENT-3 (H, E-strong)**: Wait for **BOS/MSS** on entry TF after price reaches the HTF zone. `BOS` and `MSS` are used interchangeably (t045 "first MSS"; elsewhere `BOS`).
-- **ENT-4 (H, E-strong)**: BOS must be accompanied by an **entry-TF FVG (+OB)**; no FVG → no entry:
-  - t003: "as long as we have a 5 min fvg and a BOS, that's enough for a long entry".
-  - t014: 5m BOS 3:30 but no 5m FVG → no entry; entry on 3:45 close with 15m OB SL.
-  - t042: 5m BOS 18:20, first 5m FVG 18:40 → entry.
-  - t047: 5m BOS 1:35, no 5m FVG → no entry.
-  - t083: 5m BOS 3:00, 5m FVG at 3:05 close → entry.
-  - t044: 1m BOS 10:13, 1m FVG 10:14 → entry.
-  - t077: 5m BOS 2:40, 5m FVG 2:50 close → entry.
-- **ENT-5 (H, E-strong)**: **Entry on candle close** (close of the candle that forms the entry-TF FVG / after BOS). t026: "we wait for candle closures before making our entries"; t012 (9:50 close after 9:45 BOS), t014 (3:45 close), t037 (9:31 close), t039 (7:55 close), t083 (3:05 close).
-- **ENT-6 (H, E-strong)**: **Retracement into the entry-TF FVG is not required** if risk is acceptable; entry can be at market on close/expansion (t001, t003, t004, t007, t016, t037, t043, t072, t083).
-- **ENT-7 (H, E-strong)**: **Wait for retracement** when SL is too wide or 1:3RR is not achievable at the immediate entry; retracement into entry-TF FVG/OB tightens SL (t036, t038, t043, t045, t053, t060, t062, t066, t069, t073, t078, t081).
-- **ENT-8 (H, E-med)**: Choose the BOS that gives an acceptable SL and 1:3RR to the next DOL/PD array; 1st/2nd/3rd BOS may have different risk/probability (t066); later BOS also used after stop-outs (t045, t049, t051, t061, t075, t079, t081).
-- **ENT-9 (H, E-med)**: **BOS validity**:
-  - t050: "invalid 1 min BOS" = not enough candles formed before the BOS, especially 1m; preceded by a 3-candle pattern.
-  - t008: not pronounced → smaller position / risk management.
-  - t071: "wasn't the perfect BOS but we would still take the trade" (A plain).
-  - t061: "unnatural" BOS → loss.
-  - t081: invalid 5m BOS → stopped out.
-  - **OPEN**: exact swing definition (lookback/fractal), close-by-body vs wick, minimum candles before BOS, displacement size.
-- **ENT-10 (H, E-med)**: Equities open 09:30 ET is a manipulation window; wait for the post-open BOS (t002, t037, t038, t049).
-- **ENT-11 (OPEN)**: Exact entry price options (close of FVG candle vs close of BOS candle vs limit at FVG edge); whether pending orders are used; slippage handling; exact "too-wide SL" threshold per instrument (§7).
+- **Closed bars only.** A candle that is still forming cannot confirm an FVG, an invalidation, or an MSS.
+- **Session gaps:** a price gap at a session/weekend open is **not** an FVG; 3-candle patterns that straddle a session break / opening gap are excluded (`fvg_exclude_session_gap = true`).
+- **Daily boundaries:** Pepperstone daily bars roll around 17:00 NY; screenshots were made on another platform (17:00 vs 18:00 and different H2/H3/H4 bar alignment). Expect formation-time differences; log both NY and server bar opens and reconcile later (OPEN, deferred).
+- **H2 / H3:** MQL5 exposes H2/H3 timeframes, but broker history/bar alignment must be verified on Pepperstone-Demo before relying on them; otherwise synthesize from M1 with the same server alignment.
+- **Week/month aggregation (NY):** week starts Monday 00:00 NY; month starts on the 1st 00:00 NY. DOL highs/lows are computed from the D1-bucketed / tick history over those windows.
 
 ---
 
-## 7. Stop loss (FX)
+## 3. Definitions (normative)
 
-- **SL-1 (H, E-strong)**: Default SL beyond the OB anchoring the entry-TF move (below bullish OB for longs, above bearish OB for shorts). Variants in corpus:
-  - below 1m OB (t001, t013, t029, t031, t065, t079);
-  - above OB wick (t017, t025);
-  - above/below body of last OB (t041: "as long as our SL is above the body of the last OB, our entry should be safe"; t077: bodies of last 5m OB avoided BE stop-out);
-  - lowest OB / as low as possible when price retraces deep (t047, t036);
-  - last 5m/1m OB before expansion (t043, t049, t053, t060, t079);
-  - highest bearish OB (t057);
-  - first orderblock when price left 1/5/15m FVGs (t008);
-  - 15m OB when no 5m FVG (t014);
-  - below lowest low to prevent premature exits (t012).
-- **SL-2 (H, E-strong)**: **Per-instrument max SL caps** (observed):
-  - USDCHF ~9 pips max (t062); 8 pips considered or wait 6 pips (t040); 13 pips too wide (t062).
-  - USDCAD 10 pips "quite a lot"; wait ≤8 pips (t060).
-  - NZDUSD 10.7 pips too wide (t053); 8.8 pips too wide (t055); 5–6 pips typical (t017); 6.2 pips (t071); 5 pips needed for TP (t043).
-  - GBPUSD 11.7 pips acceptable (t056).
-  - EURUSD 17 pips unlikely clean entry; 9 pips reasonable during FOMC (t046).
-  - USDJPY 20.8 pips (0.208) accepted (t078).
-  - Indices/metals examples: US2000 26 pts (t066), US30 76 pts (t072), NQ 34 pts (t074), XAUUSD 7.71 (0.178%) (t047), XAGUSD 0.210 (0.355%) (t069). `#rules` initial notes: NAS100 30 pips, SP500 5–8 pips, XAUUSD 30–50 pips (×10).
-  - **OPEN**: finalize table as hard caps or ATR-based; confirm units (pips vs points vs price).
-- **SL-3 (H, E-strong)**: If SL > cap or too wide → wait for retracement into entry-TF FVG/OB to tighten SL (t036, t038, t043, t045, t053, t060, t062, t069, t073, t078, t081); sometimes wait for next BOS / closer OB (t045, t053, t060).
-- **SL-4 (H, E-med)**: SL may be placed to allow breakeven at 1:2RR when the near target is weekly high and expansion beyond is unknown (t004).
-- **SL-5 (H, E-med)**: **Breakeven**: once trade reaches ≥2RR, move stop to breakeven (t079: 2.68RR "more than 2RR which is the minimum for breakeven"; t077 BE risk if SL too tight). Confirm if mandatory rule. **OPEN**
-- **SL-6 (D, E-med)**: Aggressive trailing only when initial RR to next DOL is ~1:1.2 (t013); not standard. **OPEN**
-- **SL-7 (OPEN)**: Exact OB boundary for SL (body vs wick; which OB when multiple); "lowest OB" selection; SL around news/spread; SL for indices/metals/oil; whether SL is set at order placement (server-side) and never widened.
+### 3.1 FVG — DEF-FVG (RULE)
 
----
+For three consecutive closed candles on timeframe `T`, indexed `c1, c2, c3` (`c3` = forming third candle):
 
-## 8. Take profit, RR and trade management (FX)
+- **Bullish FVG:** `low(c3) > high(c1)`.
+  - Zone: `zone_bottom = high(c1)`, `zone_top = low(c3)`.
+- **Bearish FVG:** `high(c3) < low(c1)`.
+  - Zone: `zone_bottom = high(c3)`, `zone_top = low(c1)`.
+- **Confirmed at the close of `c3`.**
+- Rationale: three candles moving higher with `close(c3) > high(c1)` implies the middle candle left an unvisited region; the unvisited region exists exactly when `low(c3) > high(c1)`. (If `low(c3)` does not clear `high(c1)`, there is no gap, so no FVG.)
+- **Gaps are excluded.** A session/weekend opening gap is never treated as an FVG. 3-candle windows that cross a session break or an opening price discontinuity are rejected (`fvg_exclude_session_gap = true`).
+- **Precision parameters (OPEN, defaults proposed):**
+  - `fvg_require_same_colour` (default `false`): whether all three candles must close in the trend colour (`close > open` for bullish).
+  - `fvg_zone_bounds` (default `wick`): `wick` = `high(c1) → low(c3)` as above; alternative `body` uses candle bodies.
+  - `fvg_min_gap_ticks` (default `0`): minimum zone height filter.
+  - Whether the "three candles going higher" intent implies any additional candle-direction condition beyond `low(c3) > high(c1)`.
 
-- **TP-1 (H, E-strong)**: Default target = **fixed 1:3RR** (screenshots show RR 3.0–3.5; t001–t083).
-- **TP-2 (H, E-strong)**: **Prioritize low-hanging 1:3RR** over ultimate DOL; price need not reach weekly high/next PD array if 1:3RR is achieved (t012, t066, t071, t078). Target can sit inside/at the next PD array (t072).
-- **TP-3 (H, E-strong)**: Target is a named liquidity/DOL/PD array (daily/weekly/monthly high/low, equal highs/lows, session highs/lows, next FVG+OB, all-time high, CPI high). If DOL is closer than 3R, wait for retracement to improve RR (t038, t069, t073, t078); if DOL is farther, take 1:3RR at/near DOL (t012, t072).
-- **TP-4 (H, E-strong)**: **No partials** mentioned; full position exits at TP or SL.
-- **TP-5 (H, E-med)**: **Breakeven at ≥2RR** (t079); **trailing** only in the t013 exception (initial RR ~1:1.2 to weekly high). **OPEN** — confirm whether to implement BE/trailing in EA v1.
-- **TP-6 (OPEN)**: Target selection priority when multiple DOLs/PD arrays exist; what to do if DOL is between 2R and 3R; whether TP must be exactly 3R from entry or at DOL with RR ≥3; rounding/tick rules.
+### 3.2 FVG invalidation — DEF-INV (RULE)
 
----
+Evaluated on the **same timeframe that formed the FVG**, on closed candles:
 
-## 9. Risk, retries and daily limits (FX)
+- **Bullish FVG invalidated** when any later candle closes **below `zone_bottom`**: `close < zone_bottom`.
+  - A wick below `zone_bottom` that closes at or above `zone_bottom` does **not** invalidate.
+- **Bearish FVG invalidated** when any later candle closes **above `zone_top`**: `close > zone_top`.
+- Invalidation is permanent; an invalidated FVG does not reactivate.
+- A valid FVG may be traded into arbitrarily many times as long as no candle closes beyond it.
 
-- **RISK-1 (H, E-strong)**: Risk **0.5% of account per trade** (initial description; trade tool examples consistent with ~$250 risk on $50k: e.g., t001 Qty 86 × 2.9 pts = $249.4; t011 Qty 500k × 5 pips = $250).
-- **RISK-2 (H, E-strong)**: **Stop trading for the day after a win** (initial description; no counter-example in corpus).
-- **RISK-3 (H, E-strong)**: **Retries allowed after a loss**: up to 2 retries = **3 total entries/day**; evidence: "3rd and final entry" (t061, t081), "third ... final entry" (t045), 3 entries (t019, t028), and many 2nd-entry threads (t001, t004, t005, t011, t026, t027, t031, t033, t034, t036, t041, t043, t044, t049, t050, t051, t053, t054, t055, t060, t075, t079).
-- **RISK-4 (OPEN)**: Deterministic rule for 2 vs 3 max trades ("depending on market conditions" in initial description); whether retries must be same instrument/setup or any new qualifying setup; whether same direction only; whether a BE trade counts as win/loss/retry; max daily loss/circuit breaker; correlation/basket cap; risk on balance vs equity; lot rounding/min lot; daily reset time (NY midnight vs broker midnight vs session start).
-- **RISK-5 (OPEN)**: Multi-instrument scanning priority when several pairs qualify simultaneously; one position at a time per symbol vs across account.
+### 3.3 Reclaimed FVG — DEF-RECLAIM (RULE)
 
----
+- A still-valid FVG that has been traded into at least twice (any mix of wick-through or body entry, each time followed by a close back inside/above the zone for bullish, inside/below for bearish) without an invalidating close.
+- **State label / feature only.** It does not block or qualify an entry by itself. A reclaimed FVG remains tradable until invalidated.
 
-## 10. Sessions and time window (FX)
+### 3.4 Swing high / swing low — DEF-SWING (RULE)
 
-- **SESS-1 (H, E-strong)**: **Asian session is lower probability** — downgrade A+ → A- or B+ (t042, t048, t055, t019; t015 AMD). "Asian trades rarely pan out from the data set" (t048). Do not treat as hard block unless user confirms; currently **downgrade**.
-- **SESS-2 (H, E-med)**: **Explicit time window** exists: entries at 23:00, 23:55, 00:20 were "outside our time window" (t064, t065); "our earliest trade would have been made at 1AM EST" (t064); entry at 1:03 allowed (t065). Earliest valid entries observed: 1:00–1:03 AM (t020, t065), 1:30–1:45 (t025, t049, t052), 2:00–3:00 (t043, t053, t083), 4:10–6:00 (t006, t056, t062, t081). Latest FX entries: ~8:45–9:52 AM (t015, t038); FOMC exception 14:31 (t046); USDCHF CPI 9:07–9:08 (t040). **OPEN**: exact window start/end (working hypothesis 01:00–11:00 NY; confirm).
-- **SESS-3 (H, E-med)**: **Late NY / NY close** (13:00–15:00 NY): rare; indices only; "wouldn't have taken it on currencies" (t072; t041 13:02 NQ; t016 15:10 XPT exception). **OPEN** — decide if FX blocks 11:00–24:00, and whether metals follow FX.
-- **SESS-4 (P, E-strong)**: Trader's session labels (NY time): Asian ~18:00/19:00–00:00; pre-London ~00:00–02:00; London ~02:00–05:00; London lunch ~05:00–06:00; NY ~08:30–11:00; late NY ~13:00–15:00; equities open 09:30. These are the trader's conventions, not exact exchange clocks; confirm exact boundaries and DST handling.
-- **SESS-5 (OPEN)**: Friday cutoff; holiday handling; no-new-trades cutoff before session end; whether entries exactly on session boundary allowed.
+- **Pivot high** at bar `p`: `high(p) > high(p−1)` **and** `high(p) > high(p+1)`. Confirmed at the close of `p+1`.
+- **Pivot low** at bar `p`: `low(p) < low(p−1)` **and** `low(p) < low(p+1)`. Confirmed at the close of `p+1`.
+- One bar to each side (3-candle fractal); no lookback parameter.
+- **No expiry** for now (`mss_swing_expiry_bars = 0`).
 
----
+### 3.5 MSS / BOS — DEF-MSS (RULE)
 
-## 11. News and economic calendar (FX)
+`MSS` and `BOS` are the same event. For bullish:
 
-- **NEWS-1 (H, E-strong)**: High-volatility events act as manipulation/liquidity drivers: CPI, PPI, PCE, FOMC (decision + minutes + press conference), NFP, Euro Flash Manufacturing/Services PMI, initial jobless claims (t007, t008, t016, t019, t026, t034, t040, t044, t045, t046, t061, t069).
-- **NEWS-2 (H, E-strong)**: **No entries shortly before high-volatility news**: t061 (1m BOS 8:27 before 8:30 jobless claims skipped; 5m post-news entry 8:50), t019 (two pre-PMI entries lost; 4:30 post-news entry), t046 (pre-press-conference entry skipped; 14:31 post-conference entry). **OPEN**: exact blackout before/after per event; whether only high-impact blocks; event-currency mapping.
-- **NEWS-3 (H, E-med)**: News wicks can purge liquidity (t026, t034, t040) and create double purges (t044); after news, wait for post-news BOS/FVG (t019, t046, t061).
-- **NEWS-4 (H, E-med)**: During high volatility with no 5m PD arrays, drop to 1m (t026).
-- **NEWS-5 (H, E-med)**: FOMC timing: decision 14:00 ET, press conference ~14:30 ET (t046).
-- **NEWS-6 (H, E-strong)**: Data source split: forward demo = MT5 built-in economic calendar (verified working); Strategy Tester = exported calendar CSV snapshot (calendar functions unavailable in tester).
-- **NEWS-7 (OPEN)**: Importance levels; exposure mapping per symbol (e.g., EURUSD → EUR + USD); blackout before/after; action on open positions/pending orders; cooldown/re-evaluation; missing/stale calendar fail-closed policy; unscheduled news; mapping for indices/metals/oil; whether FOMC press conference end is the unblock time.
+1. Have an active (not yet broken) pivot high at `p` with level `high(p)`.
+2. A **later** candle `b` closes above that level: `close(b) > high(p)`.
+3. The first bar that does this is the **bullish MSS bar**, confirmed at its close. Only a close counts — a wick above `high(p)` is not an MSS.
+4. Once broken, the pivot high is consumed. If several active pivot highs are below `close(b)`, all of them are consumed and one MSS event is recorded.
 
----
+Bearish mirror: an active pivot low `low(p)` is broken by a close below it (`close(b) < low(p)`).
 
-## 12. Execution, costs and edge cases (FX)
+- Note: `b` is necessarily `≥ p+2`, because `close(b) > high(p)` implies `high(b) > high(p)`, which rules out `b = p+1` (since `p` being a pivot high requires `high(p) > high(p+1)`).
+- **Swing expiry:** none for now.
+- **Long-wick exception:** deferred (`mss_ignore_long_wick = false`).
+- An MSS is valid without any requirement of "pronunciation" at this stage; the entry-FVG requirement is the quality filter. Quantifying "valid / unnatural BOS" remains a research item.
 
-- **EXEC-1 (OPEN)**: Max spread per instrument and/or spread as fraction of SL/ATR; skip if exceeded.
-- **EXEC-2 (OPEN)**: Order type/filling mode; slippage tolerance/max deviation; retry on requote.
-- **EXEC-3 (OPEN)**: Symbol specs: digits, point, tick value, contract size, min/max lot, min stop distance, freeze level (probe Pepperstone-Demo and record).
-- **EXEC-4 (OPEN)**: Weekend/rollover gap handling; swap/commission impact on 1:3RR.
-- **EXEC-5 (OPEN)**: Restart/reconnect recovery: rebuild daily counters/open-position state from history/files; EA state persistence; server-side SL/TP protection.
-- **EXEC-6 (OPEN)**: Logging failure behaviour (fail-open vs fail-closed).
+### 3.6 Order block — DEF-OB (RULE)
 
----
+Order blocks serve **only** as the stop-loss anchor; no entry requires an OB.
 
-## 13. Logging and audit
+- **Bullish OB** = a down candle: `close < open`.
+- **Bearish OB** = an up candle: `close > open`.
+- **Long SL:** among bullish-OB candles in the SL window (see §7.2), choose the **lowest OB** (default rank by body low = `close` for a down candle) and place the SL **below its body** (`body_low − buffer`).
+- **Short SL:** among bearish-OB candles in the window, choose the **highest OB** and place the SL **above its body** (`body_high + buffer`; body high = `close` for an up candle).
+- **SL window start (OPEN, default proposed):** bars from the first touch of the HTF FVG through the MSS bar. Alternative: from the entry-TF swing low anchoring the MSS leg.
+- **Rank metric (P):** body extreme (default) vs candle extreme (wick).
 
-Every candidate and decision logged as append-only CSV, including rejections:
+### 3.7 Purge — DEF-PURGE (RULE)
 
-- timestamp (NY time + UTC + broker server time), account/profile, instrument, session
-- config/rulebook version
-- HTF FVG/OB candidates: timeframe, direction, boundaries, formation time, state (fresh/touched/reclaimed/invalidated)
-- opposing-FVG flags, liquidity levels/sweep state, post-purge scenario
-- LTF BOS/MSS details (swing level, close, candle count), entry-TF FVG details, close-beyond status, SL distance, entry mode (market-on-close vs retracement)
-- decision + rejection reason(s)
-- order id / ticket / SL / TP / result / MFE / MAE
-- screenshot/reference id (tNNN / image)
+- **Purge** = price traded below a reference low or above a reference high. No reversal implication.
+- Whether price then reversed or continued is a separate classification (§5.3). A minimum penetration filter is parameterized (`purge_min_ticks`, default 0).
+
+### 3.8 DOL — DEF-DOL (RULE + OPEN anchors)
+
+- **DOL levels for now:** weekly highs/lows and monthly highs/lows **only**. Daily highs/lows are excluded until later data/testing.
+- **Working candidate set (OPEN):** current-week high/low, previous-week high/low, current-month high/low, previous-month high/low. For a long, the lowest untaken candidate **above** current price is the DOL; for a short, the highest untaken candidate **below** current price is the DOL.
+- **DOL reached (working default):** price trades at or beyond the level (touch). Close-beyond is an alternative (`dol_hit_mode = touch | close`).
+- DOL has three uses:
+  1. **Room check:** the DOL must be at least `3R` away from the entry (precondition, §5.2).
+  2. **Setup invalidation:** if price reaches the DOL before an entry is taken, the HTF setup is void (§4.3).
+  3. **Post-DOL continuation:** entries may be allowed after a DOL purge if conditions in §4.4 are met.
+
+### 3.9 HTF / LTF
+
+- **HTF set for this rulebook:** `{H4, H3, H2, H1}`. No weekly/daily, no 15m/5m in the HTF bias check.
+- **LTF:** entry timeframes per §6.1.
 
 ---
 
-## 14. Grading scheme (observed; semantics OPEN)
+## 4. HTF context, bias and setup
 
-- **GRADE-1 (E-strong)**: Labels observed: `A+ setup` (35), `A- setup` (26), `A plain setup` (16), `B+ setup` (4), `B+ plain setup` (1), no grade (1: t042, callout says A-). Grade is setup quality/probability, not outcome or RR.
-- **GRADE-2 (E-strong)**: **A+** = textbook alignment: clean HTF PD array, opposing HTF arrays invalidated, DOL intact, valid/pronounced BOS, entry at BOS/close with acceptable SL, 1:3RR to DOL/next PD array, London/NY, no news risk (t011, t012, t013, t014, t016, t024, t025, t048, t056).
-- **GRADE-3 (E-strong)**: **A- / downgrades from A+**: DOL hit before entry (t003); earlier HTF-touch entry would have lost / first entry stopped out and retried (t004, t005, t012, t026, t027, t034, t036, t041, t049, t050, t051, t061, t075, t079); major liquidity purged before FVG formed (t030, t040, t042); Asian session (t042, t048, t055); counter-HTF 4hr FVG not invalidated (t074); trading with higher-TF bullish daily FVG present and no lower HTF FVGs (t070); SL/retracement/re-entry issues (t043, t053, t055).
-- **GRADE-4 (E-strong)**: **B+**: liquidity/DOL already taken before entry (t011 "more of a B+ setup than an A+ because liquidity DOL had already been taken"; t020); multiple stop-outs/retries (t028, t045, t081; t019 two pre-news losses then post-news win). Thread t011 is A+ for the primary entry and B+ for the alternative 2nd entry — multiple entries in one thread can have different grades.
-- **GRADE-5 (E-med, unresolved)**: **"plain"** — two hypotheses:
-  - **P1 (preferred)**: "plain" = standard/neutral grade (not +/not −); A plain sits between A+ and A-; used when valid setup has an imperfection that does not drop it to A- (needed retracement for 1:3RR t038/t069/t073/t078; 1:3RR before next PD array/DOL t066/t071/t072; imperfect BOS t071; non-typical entry/SL t065; "A- or A plain" t065; "more of an A plain setup rather than an A+ setup" t072).
-  - **P2**: "plain" = plain FVG (HTF FVG without OB confluence). Fits 6/17 plain threads (t015, t019, t066, t069, t073, t078) but contradicted by t006, t038, t072, t083 (plain grade with explicit `fvg + OB` zones). Possibly trader vocabulary leaking into grade labels.
-  - **OPEN**: confirm P1 vs P2; confirm ordering `A+ > A plain > A- > B+ > B+ plain`; confirm whether grade affects EA behaviour (trade only A+/A plain? size by grade? journal label only?).
-- **GRADE-6 (E-med)**: Discrepancies: t071 title A+ vs callout A plain; t042 no title grade vs callout A-; t006 A plain with `+ OB` zones unexplained; t083 title USD/CHF vs charts USDCAD. See `EVIDENCE.md` §3.5.
+### 4.1 Bias — HTF-1 (RULE, lookback P/OPEN)
+
+- **Long bias** requires: **no valid opposing (bearish) FVG** on any of H4, H3, H2, H1 within the opposing-lookback window.
+- **Short bias** requires: **no valid opposing (bullish) FVG** on any of H4, H3, H2, H1 within the window.
+- Validity per DEF-INV. A valid opposing FVG blocks regardless of whether it has been traded before (unless a backtest variable narrows scope; see below).
+- **Lookback:** `htf_lookback_bars` per HTF, working default **300 bars**, to be calibrated. The framework to settle it (§12, §VARIABLES) starts with the simple rule and then tests narrower scopes:
+  - `all_valid`: any valid opposing FVG formed within N bars (baseline).
+  - `on_path_to_dol`: only opposing FVGs between current price and the intended DOL/TP.
+  - `within_atr`: only opposing FVGs within `K × ATR(TF)` of current price.
+  - optionally `untapped_only` vs including reclaimed zones.
+  The "right" scope is a data question: label every candidate entry with the count/age/distance/TF of opposing FVGs and test whether those features discriminate winners from losers.
+- Bias is evaluated at signal time on closed HTF bars.
+
+### 4.2 Setup activation — HTF-2 (RULE)
+
+With bias valid in the trade direction:
+
+1. **Find a valid direction-aligned HTF FVG** on any of H4 / H3 / H2 / H1 (formed within lookback, not invalidated; a reclaimed FVG still qualifies).
+2. **Arm the setup when price trades into that HTF FVG** (for a bullish FVG: `low ≤ zone_top`).
+   - Each re-touch of a still-valid HTF FVG can arm the setup again.
+3. While armed, watch the entry timeframes for the LTF trigger (§6). An entry may occur only while the HTF setup is still valid (§4.3).
+
+**State pipeline:**
+
+```
+1 IDLE          no valid bias/setup
+2 BIAS_OK       no opposing HTF FVG (H4–H1, lookback)
+3 HTF_ZONE      valid aligned HTF FVG exists (formed in lookback)
+4 ARMED         price has traded into the HTF FVG
+5 LTF_WAIT      monitoring entry TF for MSS + qualifying FVG
+6 TRIGGER       MSS + qualifying FVG both confirmed at a bar close
+7 ENTER / WAIT_RETRACEMENT   (only the two cases in §6.5)
+8 IN_TRADE      fixed SL, TP = 3R, BE at 2R
+9 DONE          SL → re-entry check; TP win → stop day; limits → stop day
+Kill events from any state: HTF FVG invalidated on its TF; DOL reached; session window ends;
+daily limit hit; news blackout.
+```
+
+### 4.3 HTF setup invalidation — HTF-3 (RULE)
+
+A setup is invalidated by either:
+
+1. **The HTF FVG is invalidated** on its own timeframe (same-TF close beyond the zone, DEF-INV), or
+2. **Price reaches the DOL** before an entry is taken (setup-void condition, not just a downgrade).
+
+Daily/risk limits and session/news windows can also stop the day for the setup. A new qualifying HTF FVG can start a new setup afterwards.
+
+### 4.4 Post-DOL-purge continuation — HTF-4 (RULE, quantification OPEN)
+
+- If price **purges/reaches a DOL** and does **not** consolidate or reverse — it stays strongly directional — then forms a **new HTF FVG** and trades into it, entries from that new FVG are allowed (normal LTF trigger rules apply).
+- **OPEN — how to encode "did not consolidate / stayed directional"** vs a reversal after the purge. Candidate features: consecutive closes beyond DOL, displacement size in ADR units, time spent beyond the level without closing back inside, absence of an opposing MSS, HTF close structure. To be tested and chosen from data.
+
+### 4.5 Superseded v0.2 assumptions
+
+- **No-HTF-tap exception** (v0.2 HTF-7, t020: enter without an HTF FVG tap when liquidity was already taken and opposing HTFs invalidated) is **not restated** in the authoritative model. Treated as **superseded** unless reconfirmed.
+- **One-sided condition** (v0.2 HTF-6, t015: no opposing FVG formed during the drop) is subsumed by the opposing-FVG check; not a separate rule.
+- **Counter-HTF tolerance** (v0.2 HTF-8, t074) and **lower-TF overrides higher-TF** (v0.2 HTF-9, t083) are screenshot-era hypotheses and not normative.
 
 ---
 
-## 15. Contradictions and data-quality issues
+## 5. DOL and liquidity
 
-1. t083 title `USD/CHF` vs charts `USDCAD` (resolved: USDCAD).
-2. t071 title `A+ setup` vs callout `A plain setup` (use callout → A plain).
-3. t042 no title grade vs callout A- (use callout → A-).
-4. t006 A plain with `2hr fvg + OB` / `5 min fvg + OB`; 15m trade tool at equal daily lows BOS — unresolved.
-5. "plain" vs `+ OB` conflict (t006, t038, t072, t083).
-6. Time notation (`17:00PM`, `18:50AM`, `13:00PM`, `14:00PM`, `15PM`, `00:00AM`, `23:00PM`, `20:00PM`); "EST" used while charts show UTC−4 (EDT).
-7. Session labels differ from exact exchange clocks (London at 2 AM NY, London lunch 5–6 AM NY).
-8. Futures vs CFD data divergence (t034, t040, t066; "we prioritise futures").
-9. Typos: `1:33RR` (t012), `1-3RR` (t025), `pre-mature exists` (t012), `IOFED`.
-10. t001 uses daily volume imbalance/GAP as FVG (special case).
-11. Early threads t001–t010 lack instrument in title; resolved from headers.
-12. No formal algorithmic definitions in corpus for FVG, OB, BOS, purge, "valid" criteria — main gaps.
+- **DOL-1 (RULE, anchors OPEN).** DOL candidates are weekly highs/lows and monthly highs/lows only (see DEF-DOL for the working candidate set). Daily, equal, and session highs/lows are **not** DOL for now.
+- **DOL-2 (RULE).** A trade may be taken only if `(DOL_distance from entry) ≥ 3R`. If the DOL is closer than 3R at the trigger, wait for retracement (§6.5 case 1).
+- **DOL-3 (RULE).** If price reaches the DOL before an entry is taken, the HTF setup is invalid (§4.3). The DOL need not be the TP (TP is fixed 3R, §7.3).
+- **DOL-4 (RULE).** Post-DOL-purge continuation setups are allowed per §4.4 once the continuation test is quantified.
+- **DOL-5 (RULE).** Liquidity already taken before entry is no longer just a "downgrade" (v0.2 grading); it matters only through DOL-3 (setup invalid), DOL-2 (room), and §4.4 (post-purge continuation).
+- **Post-purge classification (OPEN).** Deterministic distinction between "purged DOL and reversed" vs "purged DOL and continued" (§4.4).
+- **Session highs/lows** (e.g. the high formed inside an HTF FVG during the pre-window move) are **not** DOL levels now; they may be used only in the open retracement-vs-sweep research branch (§6.6).
 
 ---
 
-## 16. FX v1 intake checklist (status)
+## 6. Entry model (FX)
 
-| # | Item | Status |
+### 6.1 Entry timeframe selection — ENT-1 (RULE, escalation P/OPEN)
+
+Allowed entry variants, in this order:
+
+| Variant | MSS TF | FVG TF | When |
+|---|---|---|---|
+| V1 | M5 | M5 | Default |
+| V2 | M5 | M15 | Valid M5 MSS but no qualifying M5 FVG; a qualifying M15 FVG exists |
+| V3 | M15 | M15 | M5 is noisy (escalation condition parameterized) |
+| V4 | M1 | M1 | Post-news entries only (§9) |
+
+- **V1–V3 are FX entries.** V4 applies only in the post-news window.
+- **FVG timing:** the entry FVG may form **before or after** the MSS. The entry occurs only after **both** exist:
+  `trigger_time = max(MSS confirmation close, FVG confirmation close)`.
+- **"Noisy M5" quantifier (OPEN):** candidate metrics in `VARIABLES.md` — e.g. efficiency ratio (net move / path length) over N bars, whipsaw count, ATR compression, overlap ratio. Default proposal: Kaufman efficiency ratio below threshold on M5 → allow V3. This is a calibration item.
+- **Post-news M1 → M5 revert (OPEN):** switch back when volatility normalizes (e.g. ATR(1m)/ATR(5m) falls below threshold, or after X minutes). Parameterized.
+- **Entry FVG qualification window (OPEN):** a qualifying entry-TF FVG should be part of the current setup — proposed default: formed **after the HTF FVG first touch**, still valid at the trigger. Alternative: any valid direction-aligned FVG on the entry TF regardless of age. `entry_fvg_window = since_htf_tap | last_N_bars` (P).
+
+### 6.2 MSS qualification — ENT-2 (RULE)
+
+- The MSS must be a valid bullish/bearish MSS per DEF-MSS on the chosen entry TF, formed **after** the HTF FVG was touched.
+- `swing high has no expiry`; the setup can reuse an old MSS for re-entry (§6.7).
+
+### 6.3 Trigger and entry price — ENT-3 (RULE)
+
+- **Signal candle** = the first closed candle at which (valid MSS) **and** (qualifying entry FVG) are both true.
+- **Entry** = market order immediately after the signal candle closes. Rule-level reference price = close of the signal candle (`entry_price_ref = signal_bar_close`); actual fill uses ask (long) / bid (short) plus slippage.
+- **Entry allowed only if** all of the following hold at the signal close:
+  1. HTF bias valid (§4.1), HTF setup armed and not invalidated (§4.2–4.3).
+  2. Entry-TF trigger valid (§6.1–6.2).
+  3. SL from the lowest OB (§7.2) and DOL room (§DOL-2) conditions pass — otherwise enter `WAIT_RETRACEMENT` (§6.5).
+  4. Entry timestamp inside a trading window (§8).
+  5. Daily limits not reached (§7.5); news rules allow entry (§9).
+- **Pre-window signals:** a trigger that fires outside a trading window is not entered immediately; the setup stays on watch into the window open (§6.6).
+
+### 6.4 SL / TP computation — see §7.
+
+### 6.5 Retracement waits — exactly two cases — ENT-4 (RULE)
+
+We only wait for retracement in these two situations:
+
+1. **DOL room shortage:** at the trigger, the DOL would be reached in less than 3R:
+   `(DOL − entry) / (entry − SL) < 3` (long).
+   Wait for a retracement deep enough that `(DOL − p) / (p − SL) ≥ 3`.
+   Limit price (long): `p ≤ (DOL + 3·SL) / 4`. Short mirror: `p ≥ (DOL + 3·SL) / 4` with SL above entry.
+2. **SL distance too wide:** the market has moved beyond the planned SL distance (plus tolerance) from the lowest-OB stop:
+   `entry − SL > planned_sl + 1 pip` (long; `sl_tolerance_pips = 1`).
+   Wait for retracement to `entry_price = SL + planned_sl` (long) / `SL − planned_sl` (short), or closer.
+   Example: planned SL 8 pips; signal occurs 10 pips from SL → wait; 9 pips (within 1-pip tolerance) is allowed.
+
+- If both conditions apply, use the **stricter** limit price (further from SL for a long: the lower price).
+- **Retracement entry mechanics (OPEN, P):** default proposed = pending limit order at the computed limit price; alternative = wait for a candle to close at/beyond the level before entry. Invalidation cancels: HTF FVG invalidated, DOL reached, window end, news blackout, daily limit. Optional timeout `retracement_expiry_bars` (default none).
+- No other retracement triggers exist in v0.3.
+
+### 6.6 Pre-window setups and the sweep-vs-retracement branch — ENT-5 (P / OPEN)
+
+A setup can complete while the market is outside the trading window (e.g. HTF FVG tapped at 00:00 NY, M5 MSS + FVG formed before 01:00). Rules:
+
+- No entry before **01:00 NY**. At window open the setup is re-checked:
+  - If still valid and the risk is within tolerance, it may be entered; if the risk is too wide, wait for retracement per §6.5 case 2.
+- **OPEN research branch (the Asian-high example):** after a pre-window setup, price may instead retrace to the HTF FVG (making it a reclaimed FVG), sweep the high/low formed inside the HTF FVG (e.g. the 00:00 high), and only then reverse / continue with a fresh M5 MSS + FVG. Two competing behaviours to test:
+  - `prewindow_handling = retracement_entry`: enter the existing setup on a retracement to acceptable risk.
+  - `prewindow_handling = wait_for_sweep`: wait for the pre-window high/low to be taken (inside the HTF FVG) and a fresh M5 MSS + M5 FVG.
+  Data/backtest should decide; parameterized.
+
+### 6.7 Re-entries — ENT-6 (RULE)
+
+After a stop-out, a re-entry is allowed when:
+
+- **(a)** a **new** entry-TF MSS forms, or
+- **(b)** the **old** entry-TF MSS is reused,
+- **and** in both cases a **new qualifying FVG** on M5 or M15 forms after the stop-out.
+
+Requirements: the HTF setup is still valid (§4.3), the trading window is open (§8), daily limits not hit (§7.5), news rules allow entry (§9).
+
+- **OPEN — SL on a reused-MSS re-entry:** the old SL was hit, so the lowest-OB rule must be re-anchored. Proposed: recompute the SL window from the stop-out bar to the new FVG/trigger (lowest OB formed before the new expansion). To confirm.
+- **OPEN — does the setup need a fresh HTF FVG re-touch after a stop-out?** Proposed: no, while the HTF setup remains valid (HTF FVG valid, DOL not reached).
+
+### 6.8 Multi-asset selection — ENT-7 (RULE, metric OPEN)
+
+- When multiple assets produce a valid simultaneous trigger, choose the one with the **largest "pronunciation" / movement** (shows the most volume/momentum).
+- **Metric OPEN.** Candidates in `VARIABLES.md`: MSS displacement normalized by ADR/ATR, recent range z-score, tick-volume z-score at the MSS/FVG, FVG size, or a combination. All can be logged and tested; the tie window = same bar close (per timeframe).
+- Default proposal: largest normalized MSS displacement (`(close_MSS − swing_low) / ADR` for longs; mirror for shorts).
+
+---
+
+## 7. Risk, SL sizing, TP, breakeven, daily limits
+
+### 7.1 Risk per trade — RISK-1 (RULE)
+
+- Risk **0.5% of the account per trade** (`risk_per_trade_pct = 0.5`). Position size = risk amount / (SL distance × tick value), rounded down to lot step.
+- **OPEN:** risk basis (balance vs equity; day-start equity vs current equity). Proposed default: 0.5% of **equity at entry**; daily loss measured against **day-start equity**.
+- Risk per trade is configurable for backtesting (0.25 / 0.5 / 0.75 / 1.0).
+
+### 7.2 Stop loss — SL-1..SL-4 (RULE)
+
+- **Anchor:** lowest bullish OB (long) / highest bearish OB (short) that formed before the expansion that produced the MSS, per DEF-OB; SL placed **below/above the OB body**, plus `sl_buffer_pips` (default 0).
+- **Window:** from the HTF FVG first touch through the MSS/trigger window (default proposed; alternative from the swing low) — OPEN.
+- **TF of the OB:** same as the entry trigger TF (M5 default; M15 for V3; M1 for V4).
+- **Planned SL distance (P):** derived from the asset's **3–5 day average daily range**:
+  `ADR = mean_{k=1..N}(high(D1_k) − low(D1_k))`, `N ∈ {3,4,5}` (default 5, excluding the incomplete current day);
+  `planned_sl = sl_adr_multiplier × ADR`.
+  - Anchor example: EURUSD ADR ≈ 50 pips → 8 pip SL (multiplier ≈ 0.16); if ADR rises to 80 pips, the SL widens proportionally. Calibrate the multiplier per pair (and test a global one).
+  - For USDJPY a pip = 0.01; use pip-normalized units per instrument.
+- **Tolerance:** entries up to 1 pip above the planned SL are allowed (e.g. 9 vs 8). Beyond that → retracement wait (§6.5 case 2).
+- SL is set at order placement (server-side) and never widened.
+
+### 7.3 Take profit — TP-1..TP-3 (RULE)
+
+- **TP = fixed 1:3 RR** from entry (`tp_rr = 3.0`). No partials.
+- DOL must be ≥3R away at entry (§DOL-2); TP need not coincide with the DOL — 3R is the "low-hanging fruit".
+- Backtest variants to test: `tp_rr ∈ {2.5, 3.0, 4.0}` (the trader explicitly asked whether 2.5 / 3 / 4 performs better).
+- No trailing by default (trailing was a screenshot-era exception; a parameter can enable it later).
+
+### 7.4 Breakeven — BE-1 (RULE, evaluation P)
+
+- When the trade reaches **2R** (`mfe ≥ 2R`) and TP (3R) has not been hit, move the SL to **breakeven** (entry price), so a retrace exits at BE.
+- `be_trigger_r = 2.0`; `be_offset_pips = 0` (+ spread optional). Evaluation default: on tick (intrabar reach of 2R); alternative bar close.
+- Applies to every trade (not optional).
+
+### 7.5 Daily limits — RISK-2..RISK-5 (RULE)
+
+All limits are account-wide across the FX profile, regardless of pair.
+
+- **Win → stop for the day:** one trade hitting its 1:3RR TP ends trading for the day.
+- **Loss limits:** stop for the day at whichever comes first:
+  - **3 losing trades** (`max_losses_day = 3`; test 2 / 3 / 4), or
+  - **cumulative realized loss ≥ 1.5%** of day-start equity (`max_daily_loss_pct = 1.5`).
+- **Breakevens do NOT count** (neither as a win, a loss, nor toward the 1.5%).
+- **Re-entries** are allowed while limits are not hit; losses can be on the same pair or spread across pairs.
+- **Open details (OPEN):**
+  - daily reset time — proposed **00:00 NY** (`daily_reset_time_ny = 00:00`).
+  - accounting for forced pre-news closes: proposed default — any realized loss counts toward the 3 losses and 1.5% cap; a profit close below 3R does **not** trigger the "win stops day" rule (consistent with the news rule that allows post-news setups after a 1:2RR close).
+  - concurrent positions: proposed default `max_open_positions = 1` account-wide (the simultaneous-signal rule suggests one pick at a time); confirm.
+- A win that happens after some losses still stops the day; a loss does not stop the day unless a limit is hit.
+
+---
+
+## 8. Sessions and time window
+
+### 8.1 Windows (New York local time)
+
+| Window | NY time | Trade? |
 |---|---|---|
-| 1 | FX account/leverage/broker demo details and symbol names | DONE (probe 2026-12-25) |
-| 2 | Confirmation timeframe M5; additional FVG timeframes | M5 confirmed; M15/M1 fallback observed; M45/M30 not used in corpus — confirm |
-| 3 | FVG creation/touch/invalidation per HTF | Working definitions in §5; exact body/wick/min-size OPEN |
-| 4 | "Recent"/opposing FVG/one-sided rule | Opposing-invalidation rule strong; exact lookback/HTF set OPEN |
-| 5 | Liquidity levels, sweep, post-purge scenarios | Tracked levels strong; exact sweep/continuation thresholds OPEN |
-| 6 | M5 swing, MSS/BOS, close-beyond, displacement, displacement FVG | BOS+FVG+close rule strong; swing/displacement/valid-BOS exact OPEN |
-| 7 | Entry trigger, SL, too-wide threshold, retracement entry | Entry-close/retracement strong; SL caps partial; exact OB SL OPEN |
-| 8 | Retry logic and daily reset; 2 vs 3 trades | Max 3 entries evidence strong; 2-vs-3/daily reset OPEN |
-| 9 | Sessions and news blackout policy | Window exists (01:00 start evidence); exact end/blackout OPEN |
-| 10 | Spread cap and execution edge cases | OPEN |
-| 11 | Grading semantics and EA use of grade | Hypotheses in §14; OPEN |
-| 12 | IOFED meaning | Best reading "in-and-out FVG"; OPEN |
-| 13 | Indices/metals/oil profile | Deferred; US100/USOIL symbol names unresolved |
+| Asian session | 17:00 → 00:00 (FX; 18:00 → 00:00 for assets with 18:00 daily open) | **NEVER** |
+| Dead zone | 00:00 → 01:00 | **No** |
+| Pre-London | 01:00 → 02:00 | Yes |
+| London | 02:00 → 05:00 | Yes |
+| London lunch | 05:00 → 07:00 | Yes |
+| New York | 07:00 → 11:00 | Yes |
+| "Late London" (trader's label for the 11:00–13:00 block) | 11:00 → 13:00 | Yes |
+| After 13:00 | 13:00 → 24:00 | **No**, except FOMC press-conference window |
+| FOMC press conference exception | 14:31 → 15:00 | Yes (only if FOMC conditions met, §9) |
 
-### Priority questions for user
+- **SESS-1 (RULE):** the Asian session is **never** traded and setups there are ignored; the first possible entry of the day is **01:00 NY**.
+- **SESS-2 (RULE):** entries are permitted continuously **01:00–13:00 NY**; nothing after 13:00 except the FOMC window (earliest 14:31, stop looking at 15:00).
+- **SESS-3 (RULE):** window applies to the **signal candle close timestamp** (and pending retracement orders are cancelled when the window ends, or at setup invalidation/news). Boundary convention: windows are half-open `[start, end)` (`session_end_inclusive = false`).
+- **SESS-4 (RULE):** pre-window signals follow §6.6 (wait until 01:00; then enter or wait for retracement).
+- **SESS-5 (OPEN):** Friday cutoff, holiday handling, rollover/spread widening at bar boundaries, DST boundary bars.
+- DST is automatic via the NY clock: the windows shift in UTC with US daylight saving; no fixed UTC offsets.
 
-1. FVG exact rule: 3-candle body-gap or wick-gap? minimum size?
-2. OB exact rule: which candle, body or wick? How is `fvg + OB` zone bounded?
-3. BOS exact rule: swing lookback, close vs wick, minimum candles before BOS, "3-candle pattern"?
-4. HTF set: only 1D/4H/3H/2H/1H, or also 1W/15m? How far back for opposing FVGs?
-5. Invalidation: candle close beyond zone on that TF — body close or any close? full zone or FVG part?
-6. Entry price: close of FVG candle vs BOS candle vs limit at FVG? When is retracement mandatory?
-7. SL: body vs wick; immediate OB vs lowest OB; confirm per-pair max SL caps.
-8. Time window: exact start/end in NY time for FX; Asian allowed or blocked? Late NY FX?
-9. News: which events, blackout before/after, currency mapping, FOMC press conference, missing calendar.
-10. Retries: max 3/day confirmed? same instrument? BE counts? daily reset?
-11. Grading: confirm rubric/ordering; what "plain" means; does grade change EA behaviour?
-12. IOFED: confirm meaning and whether required.
+### 8.2 Session labels
+
+The trader's names map to the times above ("London session at 2AM" = 02:00 NY). Labels are cosmetic; the logged and enforced rule is the NY-time window.
 
 ---
 
-## 17. References
+## 9. News and economic calendar
 
-- `rules/EVIDENCE.md` — full evidence map, quotes, grading analysis, contradictions, thread index.
-- `data/ocr/digest.md` — compact OCR callouts for all 83 threads.
-- `data/ocr/notes/tNNN.md` — per-thread OCR notes.
-- `data/analysis/batch_03_notes.md`, `batch_04_notes.md`, `batch_06_notes.md`, `batch_12_notes.md` — full-image notes for 24 threads.
-- `data/discord/threads.json` — thread metadata (titles, grades, instruments).
-- `scripts/ocr_vision.swift`, `scripts/ocr_all.py`, `scripts/ocr_to_notes.py`, `scripts/ocr_digest.py`, `scripts/discord_export.py`.
+### 9.1 High-impact event set — NEWS-1 (RULE, PPI trigger P/OPEN)
+
+Only these are high-impact:
+
+- **FOMC** — interest-rate decision **and** press conference.
+- **NFP**.
+- **CPI**.
+- **PPI** — conditional ("depends on how fast price is moving"); see §9.4.
+
+All other releases (jobless claims, flash PMI, PCE, GDP, etc.) are **not** blackout events by default (`other_news_block = false`); this supersedes screenshot-era caution.
+
+**Never trade during the release.** No entry while the release window is active.
+
+### 9.2 NFP and CPI — NEWS-2 (RULE)
+
+(These releases normally occur in the NY session, e.g. 08:30 NY.)
+
+1. **Before the release:** entries are allowed earlier in the day (London session / normal windows) up to **30 minutes before** the release. No new entries inside the last 30 minutes (`news_pre_close_minutes = 30`).
+2. **Open position at T−30min:**
+   - If its 1:3RR TP has **already hit** → close at TP and **stop for the day**; do not trade during the news.
+   - If the TP has **not** hit → **close the position at market 30 minutes before** the release (whatever its current R, e.g. +2R).
+3. **After the release:** after closing pre-news (e.g. at 1:2RR), the day may continue — look for post-release setups.
+4. **Post-release entries:** never during the release; **earliest 5 minutes after** (`news_post_delay_minutes = 5`), using **M1 MSS + M1 FVG** (§6.1 V4), until volatility normalizes back to M5/M15.
+
+### 9.3 FOMC — NEWS-3 (RULE)
+
+- Two releases: rate decision (~14:00 NY) and press conference (~14:30 NY).
+- **No entries on the rate decision or before the press conference.** Trade only **after the press conference** (14:30 NY): earliest **14:31** if all conditions are met.
+- **Stop looking at 15:00** if no valid entry by then.
+- The 13:00–14:31 block is outside the normal window and inside the FOMC blackout.
+- **OPEN:** on FOMC day, are normal morning entries (01:00–13:00) allowed, and must open positions be closed before 14:00/14:30? Not stated; flag for confirmation.
+
+### 9.4 PPI — NEWS-4 (RULE, condition OPEN)
+
+- PPI is a **conditional** high-impact event (depends on how fast price is moving).
+- When treated as high-impact: entries are allowed before or after, and positions may be held through. A **pre-PPI entry must be at least 1 hour before** the release (`ppi_pre_entry_block_minutes = 60`: no new entries in the 60 minutes before PPI). Post-release entries follow the post-news rules (M1).
+- **OPEN:** the deterministic criterion for "how fast price is moving" (e.g. realized range / ATR spike after release) vs always applying the PPI rule. Default proposed: always apply the PPI rule; log the speed metric for later gating.
+- **OPEN:** whether pre-PPI entries (≥1 hour before) use the normal M5 entry TF or the 1m post-news TF. Default proposed: normal M5/M15 before PPI, M1 after release.
+
+### 9.5 Calendar implementation — NEWS-5 (RULE)
+
+- **Forward/demo:** MT5 built-in economic calendar (`CalendarValueHistory`, etc.).
+- **Strategy Tester:** calendar APIs do not work in the tester → use an exported **CSV snapshot** adapter (same schema).
+- Map events to symbols by currency exposure (base + quote legs for FX; later for indices/metals/oil). Convert release times to NY time.
+- **OPEN:** missing/stale calendar fail policy (proposed: fail-closed — no new entries if a high-impact event cannot be verified), unscheduled news, mapping for other asset classes.
+
+### 9.6 Post-news volatility/TF logic — NEWS-6 (P / OPEN)
+
+- Post-news entries use **1m MSS + 1m FVG** because price moves fast; waiting for a 5m trigger can miss the move.
+- As volatility slows, the 1m chart becomes noisy and the model returns to 5m. This switch must be quantified:
+  - Candidate metrics: ATR(1m)/ATR(5m) ratio percentile, realized range z-score, time since release, FVG formation rate.
+  - Also applies to the M5→M15 "noisy" escalation (§6.1).
+- `post_news_entry_tf = M1`, `post_news_m1_revert_mode` etc. in `VARIABLES.md`.
+
+### 9.7 USDJPY note
+
+USDJPY can spike randomly with no news. Keep per-symbol logging of spread/tick volatility and allow per-symbol overrides (spread guard, max SL, disable) after data review. Not a hard rule yet.
+
+---
+
+## 10. Execution, costs and edge cases
+
+- **EXEC-1 (OPEN):** spread guard per symbol (max spread / spread as fraction of SL or ATR); skip entry if exceeded.
+- **EXEC-2 (OPEN):** order type/filling mode, max slippage/deviation, requote/retry.
+- **EXEC-3 (RULE):** verify symbol specs at runtime (digits, point, tick value, lot min/step, stops level, freeze level) and log them.
+- **EXEC-4 (OPEN):** weekend/rollover gaps, swap/commission impact on 1:3RR.
+- **EXEC-5 (RULE):** SL and TP set server-side at order placement; EA restart/reconnect must rebuild state (open positions, daily counters, last MSS) from terminal history + an append-only state file.
+- **EXEC-6 (OPEN):** logging failure behaviour (fail-open vs fail-closed).
+- **EXEC-7 (OPEN):** max concurrent positions (`max_open_positions`), per-symbol one-position rule.
+
+---
+
+## 11. Logging and audit
+
+Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades), including rejections. Minimum fields:
+
+- **Timestamp trio:** NY time (canonical), UTC, broker server time; signal bar open/close times.
+- **Context:** account/profile, symbol, config/rulebook version, current session window, daily counters (losses, realized P&L %, wins), open positions.
+- **HTF:** each HTF FVG candidate (TF, direction, zone bottom/top, formation bar, age in bars, state fresh/touched/reclaimed/invalidated, touch count); opposing-FVG list/count at signal (TF, age, distance to price, valid?); HTF FVG tapped (bar/time).
+- **DOL:** candidate levels (weekly/monthly high/low, value, source anchor), chosen DOL, distance from entry, DOL ≥3R pass/fail, DOL reach/purge events.
+- **LTF:** entry TF chosen (V1–V4 + reason/noise score), pivot high/low (bar, level, confirmation time), MSS bar/time/close, qualifying FVG (TF, zone, formation time, age, valid), trigger bar close.
+- **SL/RR:** lowest-OB details (TF, bar, body low/high, SL level, window start used), planned SL from ADR (ADR value, N, multiplier), actual SL distance in pips, tolerance check, DOL room check, retracement case and computed limit price.
+- **News:** events considered, blackout state, pre-news close actions, post-news mode, calendar source/version, missing-data flags.
+- **Multi-asset:** all simultaneous candidates and their movement scores, chosen symbol and score.
+- **Decision:** accepted/rejected + reason code(s), entry price/fill, order ticket, lot, SL, TP, BE move event, exit reason/time/price, R multiple, MFE/MAE, spread at entry.
+- **Reference:** optional thread/screenshot id for comparison.
+
+---
+
+## 12. Status and open items (v0.3)
+
+### A. Rule questions that need a decision
+
+| # | Question | Current assumption |
+|---|---|---|
+| 1 | **FVG precision:** must all 3 candles be the trend colour? Zone bounds wick-based (`high(c1)→low(c3)`) or body-based? | No colour filter; wick-based; gaps excluded; no min size |
+| 2 | **DOL anchors:** which weekly/monthly levels (current + previous? all untaken? historical)? Touched or close-beyond = "reached"? | Current+prev week/month; touch |
+| 3 | **Entry FVG window/age:** must the qualifying entry-TF FVG form after the HTF tap (or after the MSS swing), or can an older valid FVG qualify? | `since_htf_tap` |
+| 4 | **HTF FVG wick-through while its candle is still forming:** can an LTF trigger fire while price is below the bullish HTF FVG but before the HTF candle closes, or wait for the HTF close / return inside the zone? | Validity judged on closed HTF bars only (still valid until an HTF close beyond) — confirm |
+| 5 | **Retracement mechanics:** pending limit at the computed price, or wait for a candle close at the level? Expiry? | Limit order; cancel on invalidation/window end |
+| 6 | **Re-entry SL** when reusing the old MSS: recompute the lowest OB from the stop-out to the new expansion, or keep the original SL (it was hit)? | Recompute |
+| 7 | **Daily reset time and risk basis:** 00:00 NY? equity vs balance? Do forced pre-news loss closes count as losses? | 00:00 NY; equity at entry / day-start equity for loss cap; losses count, profits <3R do not stop day |
+| 8 | **FOMC day:** are normal morning entries (01:00–13:00) allowed? Must open positions be closed before the 14:00/14:30 releases? | Not specified — flag |
+| 9 | **NFP/CPI day:** pre-news entries only in the "London session", or anywhere before T−30min? | Anywhere before T−30min within normal windows |
+| 10 | **Concurrent positions:** one trade at a time account-wide, or multiple pairs open simultaneously? | `max_open_positions = 1` |
+| 11 | **Pre-window / Asian-sweep branch:** confirm it is an A/B backtest branch (`retracement_entry` vs `wait_for_sweep`), not a fixed rule | Parameterized |
+
+### B. Quantifications to settle by backtest / data (no user answer needed unless you disagree with the proposed metric)
+
+- **HTF opposing-FVG lookback framework:** start with 300 HTF bars (per TF); test 100 / 200 / 300 / 500 and scope `all_valid` vs `on_path_to_dol` vs `within_atr`; label features per candidate.
+- **ADR → planned SL:** `sl_adr_multiplier` per pair (seed 0.16 from EURUSD 8/50) and N = 3/4/5 days.
+- **"Noisy M5" → M15 escalation:** efficiency ratio / whipsaw-count thresholds; post-news M1→M5 revert threshold/time.
+- **Post-DOL-purge continuation classification:** feature set and thresholds (§4.4).
+- **"Largest pronunciation/movement" multi-asset score:** displacement/ADR vs tick-volume z-score vs recent-range z-score.
+- **PPI "how fast" trigger:** always-on PPI rule vs speed-gated.
+- **Risk/exit sweeps:** risk 0.25/0.5/0.75%; TP 2.5/3/4; max losses 2/3/4; daily loss cap 1.0/1.5/2.0%; BE 2R vs 1.5/2.5R or off; SL buffer; FVG min gap.
+- **Retracement expiry / entry mode** and **pre-window handling**.
+
+### C. Deferred / later profiles
+
+- Indices, metals, oil profiles (including M1 index entries, symbol names US100/USOIL on Pepperstone, SL metrics).
+- Futures vs CFD data divergence (corpus used futures; MT5 has CFDs).
+- Broker daily boundaries (17:00 vs 18:00 NY) and H2/H3/H4 bar alignment vs screenshots.
+- Session edge cases: Friday cutoff, holidays, rollover.
+- Calendar fail mode and coverage.
+- Spread/slippage/execution guards, restart recovery.
+
+---
+
+## 13. Change log
+
+- **v0.3 (2026-12-25):** rewritten from the trader's authoritative clarifications. HTF reduced to H4/H3/H2/H1; FVG-only model; OB for SL only; IOFED, `FVG+OB`, grading, reversal setups removed from logic; FVG/MSS/OB/invalidation definitions made algorithmic; DOL restricted to weekly/monthly; two retracement cases only; sessions fixed (Asian never, 01:00–13:00 NY + FOMC 14:31–15:00); news rules (FOMC/NFP/CPI/PPI); daily limits (win stops, 3 losses or 1.5%, BE excluded); re-entry rule; BE at 2R; SL derived from 3–5 day ADR; HTF lookback framework proposed; `VARIABLES.md` added.
+- **v0.2-evidence (2026-12-25):** evidence-based draft from the 83-thread Discord corpus (see `EVIDENCE.md`). Superseded in parts by v0.3 — see reconciliation table in `EVIDENCE.md`.
+
+---
+
+## 14. References
+
+- `rules/VARIABLES.md` — parameter registry, defaults, sweep ranges, experiment matrix.
+- `rules/EVIDENCE.md` — corpus evidence map + v0.2 → v0.3 reconciliation.
+- `data/ocr/digest.md`, `data/ocr/notes/tNNN.md` — OCR callouts per thread.
+- `data/discord/threads.json` — thread metadata.
+- `screenshots/discord/` — reference screenshots (git-ignored).
+- `docs/HANDOFF.md` — project context and decisions.

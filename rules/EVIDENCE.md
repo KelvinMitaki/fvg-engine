@@ -1,7 +1,65 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.2-evidence` (2026-12-25)
-Companion to `rules/RULES.md`. This document maps every rule claim to its source thread(s) (`tNNN`) in the exported Discord corpus and separates **observed**, **inferred**, and **unresolved** items.
+Version: `v0.3-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3`.
+Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
+
+> **Normative source:** `rules/RULES.md` v0.3 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+
+---
+
+## v0.2 → v0.3 reconciliation (2026-12-25)
+
+The trader clarified the authoritative model after the screenshots were shared. The corpus is a review journal from a period when the rules were still evolving, so several screenshot-derived assumptions are now **superseded**. They stay documented here for context and as calibration references.
+
+| # | v0.2 (screenshot-derived) | v0.3 authoritative rule |
+|---|---|---|
+| 1 | HTF bias set included 1W and 1D (plus 4H/3H/2H/1H) | **H4, H3, H2, H1 only** (weekly/daily removed from HTF) |
+| 2 | PD arrays included `FVG + OB` confluence zones; OB used for context | **FVG-only model**; OB used **only** to place the SL (`sl below/above body of lowest/highest OB`) |
+| 3 | IOFED was a recurring pattern term | **Not part of the model**; removed |
+| 4 | Asian session allowed but lower probability (downgrade) | **Asian session is NEVER traded** (FX: 17:00–00:00 NY) |
+| 5 | DOL included daily, equal, and session highs/lows | **DOL = weekly highs/lows and monthly highs/lows only** (daily excluded for now) |
+| 6 | Counter-HTF tolerance (t074), lower-TF overriding higher-TF (t083), one-sided condition (t015), no-HTF-tap after liquidity taken (t020) | Not in the authoritative model; **one-sided** subsumed by opposing-FVG rule; **t020/no-tap and t074/t083 exceptions superseded** unless reconfirmed |
+| 7 | Reversal / "turtle soup" setups discussed | **Continuation setups only**; no reversal/turtle-soup trades |
+| 8 | Grading (`A+`, `A-`, `A plain`, `B+`, `B+ plain`) analysed as a potential input | **Post-hoc journal labels only**; never used by the EA. The "plain" analysis is no longer blocking |
+| 9 | Retracement taken whenever SL/RR was unsuitable (many examples) | Narrowed to **exactly two cases**: (1) DOL closer than 3R at the trigger; (2) price already beyond planned SL distance +1 pip tolerance |
+| 10 | Per-instrument SL caps inferred from screenshots (USDCHF ~9, USDCAD 8, NZDUSD 8, EURUSD 9, GBPUSD 11.7, USDJPY 20.8) | Replaced by **3–5 day average daily range → planned SL**; screenshot numbers become calibration sanity checks |
+| 11 | Max 3 entries/day (1 win stop; 2 retries) | **Win stops day; 3 losses or 1.5% cumulative stops day; BEs don't count**; trade count itself not capped |
+| 12 | News blocks for jobless claims, PMI, PCE, etc. observed in screenshots | **High-impact set = FOMC, NFP, CPI, PPI (conditional)**; other releases no longer block by default |
+| 13 | Session labels approximate (London 2–5 AM, lunch 5–6, NY 8:30–11, late NY 13–15) | Exact NY windows: pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13; nothing after 13:00 except FOMC 14:31–15:00; 00:00–01:00 dead |
+| 14 | Invalidation only when HTF FVG closed beyond | Also **setup invalidated when price reaches DOL** |
+| 15 | "No opposing FVG formed during the drop" (t015) as a separate filter | Subsumed by the opposing-FVG lookback check |
+| 16 | Live futures charts used for some screenshots ("we prioritise futures") | Deferred data-source issue; FX profile will use Pepperstone CFDs |
+| 17 | Time notation "EST" with UTC−4 charts treated as a data-quality contradiction | It is the trader's name for the **NY local clock** (EDT UTC−4 in summer, EST UTC−5 in winter); not a contradiction. All time references normalized to `America/New_York` |
+
+### Old blockers — status after the clarification
+
+| Prior question | v0.3 status |
+|---|---|
+| FVG definition | **Resolved** (3-candle; close c3 > high c1; middle-candle unvisited region; gaps excluded). Minor precedences in RULES §12.A #1 |
+| OB definition | **Resolved for SL** (bull OB = down candle, bear OB = up candle; SL below/above body of lowest/highest OB). Window details OPEN |
+| MSS/BOS validity | **Resolved** (1-bar swing high/low; later candle *closes* above/below the swing wick; no expiry; long-wick exception deferred) |
+| HTF set & lookback | HTF set **resolved** (H4–H1); lookback **OPEN** → 300-bar starting parameter + framework |
+| Invalidation | **Resolved** (same-TF close outside FVG; wick-through valid; unlimited reclaims) |
+| Entry price / trigger | **Resolved** (entry only after MSS + qualifying FVG; FVG before or after MSS; retracement only in two cases). Fill/retracement mechanics OPEN |
+| SL | **Mostly resolved** (OB body; 3–5 day ADR; 1 pip tolerance). Multiplier formula + OB window OPEN |
+| Time window | **Resolved** (01:00–13:00 NY; Asian never; FOMC 14:31–15:00) |
+| News policy | **Resolved** for FOMC/NFP/CPI/PPI; PPI speed condition + FOMC-day edge cases OPEN |
+| Retries / daily limits | **Resolved** (0.5% risk; win stops; 3 losses or 1.5%; BE excluded; re-entry rule). Reset time/basis OPEN |
+| Grading | **Resolved** — post-hoc, excluded from logic |
+| IOFED | **Resolved** — not part of the model |
+
+### What the corpus is still used for
+
+- **Calibration sanity checks:** screenshot SL distances per pair (RULES §7.2 / VARIABLES F5), retracement examples, BE example (t079), pre-news close behaviour, session timing examples.
+- **Corpus vocabulary:** `FVG`, `MSS/BOS`, `OB`, `DOL`, `reclaimed FVG`, `purge`.
+- **Screenshot regression fixtures:** compare EA-detected FVGs/MSS on MT5 data with screenshot examples (allowing for broker daily-close/open and bar-alignment differences).
+- **Open data-source question:** futures vs CFD divergence (t034, t040, t066) remains unresolved and deferred.
+
+---
+
+## v0.2 corpus analysis (historical, unchanged below)
+
+The sections below document what the screenshots showed during the v0.2 review. Read them with the reconciliation table above in mind.
 
 ---
 
@@ -10,7 +68,7 @@ Companion to `rules/RULES.md`. This document maps every rule claim to its source
 - **Source**: Discord server `kevin's trading journal`, channel `trade-reviews`; 83 threads from week 6 through week 18 (t001–t083), 270 PNG screenshots, exported via bot API to `screenshots/discord/` (git-ignored). Metadata in `data/discord/threads.json`.
 - **OCR**: macOS Vision pipeline (`scripts/ocr_vision.swift` → `scripts/ocr_all.py` → `scripts/ocr_to_notes.py` → `scripts/ocr_digest.py`). Teal callout boxes are detected by colour mask and re-OCR'd at higher resolution. All 270 images OCR'd; every thread's callouts were reviewed from the digest.
 - **Manual image review**: 24 threads were reviewed in full image detail (`data/analysis/batch_03_notes.md`, `batch_04_notes.md`, `batch_06_notes.md`, `batch_12_notes.md`). Ambiguous OCR items were checked against the original PNGs (t006, t071, t083, IOFED callout in t071).
-- **Caveats**: OCR can misread times/typos; the trader's own notes contain typos, inconsistent time formats (`17:00PM EST`, `18:50AM EST`, `13:00PM EST`), and occasional clipped text. Callout quotes below are paraphrased unless in quotation marks. Times are the trader's stated New York times; the chart clock in screenshots is UTC−4 (EDT) for most of the corpus and UTC−5 (EST) for the November threads.
+- **Caveats**: OCR can misread times/typos; the trader's own notes contain typos, inconsistent time formats (`17:00PM EST`, `18:50AM EST`, `13:00PM EST`), and occasional clipped text. Callout quotes below are paraphrased unless in quotation marks. Times are the trader's stated New York local times; "EST" is used year-round for the NY clock — the screenshot charts are UTC−4 (EDT) for most of the corpus and UTC−5 (EST) for the November threads.
 
 ### Grade counts (from thread titles)
 
@@ -334,7 +392,9 @@ Two hypotheses:
 
 ## 5. Open questions for the user (prioritized)
 
-### Blocking for FX EA v1
+> **Superseded by `rules/RULES.md` §12 and `rules/VARIABLES.md` (v0.3).** Kept below for history; use the v0.3 lists for current open items.
+
+### Blocking for FX EA v1 (as of v0.2)
 1. **FVG definition**: exact 3-candle rule — body-to-body or wick-to-wick? Is a gap required on close or any wick gap? Minimum size per timeframe?
 2. **OB definition**: which candle (last opposite close? last opposite body? first candle of impulse?), and body vs wick boundaries. How is `fvg + OB` zone drawn when they only partially overlap?
 3. **BOS/MSS definition**: swing high/low lookback; close beyond by body or wick; minimum candles before BOS ("valid BOS" / "3-candle pattern"); how to quantify "pronounced"/"perfect"/"unnatural".
@@ -357,6 +417,8 @@ Two hypotheses:
 ---
 
 ## 6. Proposed mechanical defaults (to confirm/reject)
+
+> **Superseded by `rules/VARIABLES.md` (v0.3).** Kept for history; the current parameter registry lives in `rules/VARIABLES.md`.
 
 These are the defaults I would encode if the user wants to start coding before every detail is resolved. Each is marked with confidence.
 
