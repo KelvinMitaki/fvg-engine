@@ -169,6 +169,7 @@ void ProcessTrigger(const string sym, SymState &st,
    r.direction = DirName(st.setupDir);
    r.session = sess;
    r.htfTf = TfName(st.setupTf);
+   r.htfFormNy = NyFromServer(st.setupFvgFormTime);
    r.htfTop = NumStr(st.setupTop);
    r.htfBottom = NumStr(st.setupBottom);
    r.htfTapNy = NyFromServer(st.setupTapTime);
