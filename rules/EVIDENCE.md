@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3.1-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.1`.
+Version: `v0.3.2-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.2`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3.1 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.2 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -48,13 +48,13 @@ The trader clarified the authoritative model after the screenshots were shared. 
 | Grading | **Resolved** — post-hoc, excluded from logic |
 | IOFED | **Resolved** — not part of the model |
 
-### v0.3.1 clarifications (trader answers to the open rule questions)
+### v0.3.1–v0.3.2 clarifications (trader answers to the open rule questions)
 
 - **Asian session** runs **17:00–00:59 NY** for FX (the 00:00–01:00 "dead zone" is gone; entries start 01:00).
 - **HTF FVG wick-through** while the forming HTF candle is still open does **not** invalidate — the LTF trigger may fire; `htf_wickthrough_policy` = `closed_bars_only` (default) / `wait_htf_close` / `wait_return_inside` will be decided by data.
 - **Re-entry SL** on a reused MSS is recomputed from the **stop-out bar** to the new trigger (`reentry_sl_window = since_stopout`).
 - **FOMC day:** normal morning entries 01:00–13:00 allowed; all positions flat **before 14:00 NY**; if the day already hit a 1:3RR win → stop the day, do not trade FOMC; otherwise FOMC entries 14:31–15:00 after the press conference.
-- **NFP/CPI:** pre-news entries **only in the London session 02:00–05:00 NY**; exit at 1:3RR or close at T−30min; post-news from T+5min on M1.
+- **NFP/CPI:** pre-news entries **only 01:00–05:00 NY (pre-London + London)**; exit at 1:3RR or close at T−30min; post-news from T+5min on M1. London lunch (05:00–07:00) and later excluded.
 - All remaining defaults (FVG precision, DOL anchors/touch, entry-FVG window, retracement mechanics, daily reset/risk basis, concurrent positions, PPI rule) were adopted.
 - **Daily highs/lows as DOL** are explicitly deferred (revisit later with more context/data/backtesting).
 

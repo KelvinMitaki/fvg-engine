@@ -3,9 +3,9 @@
 Date: 2026-12-25 (updated after the trader's authoritative v0.3 rule clarifications)
 Purpose: preserve the context and decisions from the strategy discussion and the corpus review.
 
-## 1. The strategy (authoritative — see `rules/RULES.md` v0.3.1)
+## 1. The strategy (authoritative — see `rules/RULES.md` v0.3.2)
 
-Full normative rules are in **`rules/RULES.md` v0.3.1**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
+Full normative rules are in **`rules/RULES.md` v0.3.2**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
 
 - **FVG-only continuation model.** No reversal/turtle-soup setups, no IOFED, no `FVG+OB` confluence zones. Order blocks are used **only** to place the stop loss.
 - **Definitions (mechanical):**
@@ -19,7 +19,7 @@ Full normative rules are in **`rules/RULES.md` v0.3.1**; parameters and sweep ra
 - **SL sizing:** derived from the asset's 3–5 day average daily range (e.g. EURUSD ~8 pips when ADR ~50; scales with ADR); 1 pip tolerance.
 - **Risk / daily limits:** risk 0.5% of equity at entry; one 3RR win stops the day; 3 losses or 1.5% of day-start equity stops the day; breakevens do not count. Reset 00:00 NY. Re-entry: new MSS or reused old MSS + new M5/M15 FVG; SL on a reused-MSS re-entry is recomputed from the stop-out bar to the new trigger.
 - **Sessions (NY local time):** Asian 17:00–00:59 never traded; entries 01:00–13:00 (pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13); nothing after 13:00 except FOMC press-conference window 14:31–15:00. "EST" = NY local clock (UTC−4 summer / UTC−5 winter).
-- **News:** high-impact = FOMC (decision + press conference), NFP, CPI, PPI (conditional). Never during release. NFP/CPI: pre-news entries **only during the London session 02:00–05:00 NY** (no pre-London, no lunch/NY pre-news); exit at 1:3RR or T−30min; resume ≥T+5 on M1. FOMC: normal morning entries 01:00–13:00 allowed; all positions closed before 14:00 NY; if the day already hit a 1:3RR win, skip FOMC; otherwise trade after the press conference 14:31–15:00. PPI: may hold through; pre-PPI entry at least 1h before.
+- **News:** high-impact = FOMC (decision + press conference), NFP, CPI, PPI (conditional). Never during release. NFP/CPI: pre-news entries **only 01:00–05:00 NY** (pre-London + London; no lunch 05:00–07:00 or NY pre-news); exit at 1:3RR or T−30min; resume ≥T+5 on M1. FOMC: normal morning entries 01:00–13:00 allowed; all positions closed before 14:00 NY; if the day already hit a 1:3RR win, skip FOMC; otherwise trade after the press conference 14:31–15:00. PPI: may hold through; pre-PPI entry at least 1h before.
 - **Multi-asset:** when several assets trigger together, choose the one with the largest movement ("pronunciation"); metric to be calibrated.
 - **Grading:** assigned after the fact by the trader; not part of the EA logic.
 

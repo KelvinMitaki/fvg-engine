@@ -1,6 +1,6 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.3.1` (2026-12-25)
+Version: `v0.3.2` (2026-12-25)
 Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
 Companion documents:
@@ -439,7 +439,7 @@ All other releases (jobless claims, flash PMI, PCE, GDP, etc.) are **not** black
 
 (These releases normally occur in the NY session, e.g. 08:30 NY.)
 
-1. **Before the release — entries ONLY during the London session (02:00–05:00 NY).** No pre-news entries in pre-London (01:00–02:00), London lunch (05:00–07:00), or the NY pre-news block. London lunch is too close to CPI/NFP and no meaningful movement is expected (`nfp_cpi_pre_news_entry_window = london [02:00, 05:00)`).
+1. **Before the release — entries allowed only in the 01:00–05:00 NY window (pre-London 01:00–02:00 + London 02:00–05:00).** No pre-news entries in London lunch (05:00–07:00) or the NY pre-news block. London lunch is too close to CPI/NFP and no meaningful movement is expected (`nfp_cpi_pre_news_entry_window = [01:00, 05:00)`).
 2. **Open position:** exit at the 1:3RR TP if hit, otherwise **close at market 30 minutes before** the release (`news_pre_close_minutes = 30`).
    - If the 1:3RR TP hit before the release → close at TP and **stop for the day**; do not trade the news.
    - If closed at less than 1:3RR (e.g. 1:2RR) at T−30min → the day may continue; look for post-release setups.
@@ -512,13 +512,13 @@ Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades)
 
 ---
 
-## 12. Status and open items (v0.3.1)
+## 12. Status and open items (v0.3.2)
 
 ### A. Rule decisions — resolved (trader answers + defaults adopted)
 
 No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, #9 explicitly; the other defaults were accepted on 2026-12-25.
 
-| # | Item | Resolution (v0.3.1) |
+| # | Item | Resolution (v0.3.2) |
 |---|---|---|
 | 1 | FVG precision | No colour filter; wick-based zone `high(c1)→low(c3)`; gaps excluded; no min size |
 | 2 | DOL anchors | Current + previous week/month highs/lows; touch = reached. Daily highs/lows deferred to a future extension with more context/data/backtesting |
@@ -528,7 +528,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 | 6 | Re-entry SL (old MSS reused) | Recompute the lowest OB from the stop-out bar to the new trigger/expansion |
 | 7 | Daily reset / risk basis | Reset 00:00 NY; risk 0.5% of equity at entry; loss cap vs day-start equity; forced pre-news losses count; profits below 3R do not stop the day |
 | 8 | FOMC day | Morning entries 01:00–13:00 allowed; any open position closed **before 14:00 NY**; if a trade already hit its 1:3RR win → stop day and do not trade FOMC; otherwise trade only after the press conference 14:31–15:00 |
-| 9 | NFP / CPI pre-news entries | **Only during the London session 02:00–05:00 NY** pre-news; no pre-London, no London lunch, no NY pre-news entries. Exit at 1:3RR or T−30min; post-news from T+5min on M1. (Note: pre-London 01:00–02:00 is excluded by "ONLY London" — confirm if you want it included) |
+| 9 | NFP / CPI pre-news entries | **Only 01:00–05:00 NY** (pre-London 01:00–02:00 + London 02:00–05:00) pre-news; no London lunch (05:00–07:00), no NY pre-news entries. Exit at 1:3RR or T−30min; post-news from T+5min on M1. |
 | 10 | Concurrent positions | `max_open_positions = 1` account-wide |
 | 11 | Pre-window sweep branch | Research A/B branch: `prewindow_handling = retracement_entry` (default) vs `wait_for_sweep` |
 
@@ -557,6 +557,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 
 ## 13. Change log
 
+- **v0.3.2 (2026-12-25, same day):** NFP/CPI pre-news entry window widened from London-only (02:00–05:00) to **01:00–05:00 NY (pre-London + London)** per trader decision; London lunch (05:00–07:00) and later remain excluded.
 - **v0.3.1 (2026-12-25, same day):** trader answers applied — Asian session 17:00–00:59 NY; HTF wick-through is a variable (`closed_bars_only` default, no waiting for HTF close/return inside); re-entry SL recomputed from the stop-out; FOMC day morning entries allowed, flat before 14:00, no FOMC if day already won; NFP/CPI pre-news entries only in London session 02:00–05:00 NY; all remaining defaults adopted; DOL daily extension explicitly deferred to future data/context.
 - **v0.3 (2026-12-25):** rewritten from the trader's authoritative clarifications. HTF reduced to H4/H3/H2/H1; FVG-only model; OB for SL only; IOFED, `FVG+OB`, grading, reversal setups removed from logic; FVG/MSS/OB/invalidation definitions made algorithmic; DOL restricted to weekly/monthly; two retracement cases only; sessions fixed (Asian never, 01:00–13:00 NY + FOMC 14:31–15:00); news rules (FOMC/NFP/CPI/PPI); daily limits (win stops, 3 losses or 1.5%, BE excluded); re-entry rule; BE at 2R; SL derived from 3–5 day ADR; HTF lookback framework proposed; `VARIABLES.md` added.
 - **v0.2-evidence (2026-12-25):** evidence-based draft from the 83-thread Discord corpus (see `EVIDENCE.md`). Superseded in parts by v0.3 — see reconciliation table in `EVIDENCE.md`.

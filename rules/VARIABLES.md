@@ -1,7 +1,7 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3.1` (2026-12-25)
-Companion to `rules/RULES.md` v0.3.1. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.2` (2026-12-25)
+Companion to `rules/RULES.md` v0.3.2. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
 Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
@@ -125,7 +125,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | H9 | `other_news_block` | false | true | Jobless claims/PMI/PCE etc. |
 | H10 | `news_calendar_fail_mode` | `fail_closed` | `fail_open` | Missing feed |
 | H11 | `fomc_day_morning_entries_allowed` | true | false | Trader decision: normal 01:00–13:00 entries allowed |
-| H12 | `nfp_cpi_pre_news_entry_window` | `london_02_05` | `any_before_cutoff` (research) | Trader decision: London session 02:00–05:00 NY only pre-news; no pre-London/lunch/NY pre-news |
+| H12 | `nfp_cpi_pre_news_entry_window` | `prelondon_london_01_05` | `any_before_cutoff` (research), `london_02_05` | Trader decision: 01:00–05:00 NY (pre-London + London) for pre-news entries; no lunch/NY pre-news |
 | H13 | `fomc_flat_before_ny` | 14:00 | 14:00, 14:25 | Trader decision: all positions closed before 14:00 NY |
 | H14 | `fomc_skip_if_day_win` | true | false | Trader decision: if the day already hit 1:3RR, do not trade FOMC |
 
