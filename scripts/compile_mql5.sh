@@ -32,7 +32,8 @@ win_log="C:\\Program Files\\MetaTrader 5\\MQL5\\Experts\\FVGEngine\\${name%.mq5}
 log_path="$dest_dir/${name%.mq5}.compile.log"
 
 mkdir -p "$dest_dir"
-cp "$src" "$dest_dir/$name"
+# Copy the whole source tree so #include files (src/mql5/fvg/*.mqh) travel with the EA.
+cp -R "$ROOT/src/mql5/." "$dest_dir/"
 rm -f "$dest_dir/${name%.mq5}.ex5" "$log_path"
 
 # MetaEditor CLI must be invoked from a Windows shell: passing /compile:... directly
