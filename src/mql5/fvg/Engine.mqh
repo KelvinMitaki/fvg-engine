@@ -46,6 +46,9 @@ struct SymState
    int              lastOppShort;
    string           lastOppLongDetail;
    string           lastOppShortDetail;
+   // post-DOL-purge continuation: latest high/low DOL purge times
+   datetime         lastBullPurgeTime;
+   datetime         lastBearPurgeTime;
    // re-entry (ENT-6): last stop-out while setup remains valid
    datetime         lastStopoutTime;
    // pre-window trigger waiting for the next allowed window (ENT-5)
@@ -114,6 +117,8 @@ void InitSymState(SymState &s, const string sym)
    s.lastOppShort = 0;
    s.lastOppLongDetail = "";
    s.lastOppShortDetail = "";
+   s.lastBullPurgeTime = 0;
+   s.lastBearPurgeTime = 0;
    s.lastStopoutTime = 0;
    s.preWinActive = false;
    s.preWinTriggerServer = 0;
@@ -186,6 +191,54 @@ bool IsAsianTouchServer(const datetime srv)
 {
    int m = NyMinutesOfDay(ServerToNy(srv));
    return (m >= 17 * 60 || m < 60);
+}
+
+// Post-DOL-purge continuation (RULES §4.4): refresh purge times when price
+// takes out previous-week/month DOL levels. Current-period DOL reaches are
+// captured when an active setup is invalidated by DOL_REACHED.
+void DetectDolPurges(const string sym, SymState &st, const datetime barClose,
+                     MqlRates &m5[], const int n5)
+{
+   if(!g_cfg.postDolPurgeRule) return;
+   if(n5 < 2) return;
+   DolLevel levels[];
+   ComputeDolCandidates(sym, barClose, levels);
+   MqlRates prev = m5[n5 - 2];
+   MqlRates last = m5[n5 - 1];
+   for(int i = 0; i < ArraySize(levels); i++)
+     {
+      string lbl = levels[i].label;
+      bool prevPeriod = (StringFind(lbl, "PW_") == 0 || StringFind(lbl, "PM_") == 0);
+      if(!prevPeriod) continue;
+      bool isLow = (StringFind(lbl, "_L") > 0);
+      if(isLow)
+        {
+         if(prev.low > levels[i].price && last.low <= levels[i].price)
+           {
+            st.lastBearPurgeTime = barClose;
+            if(g_cfg.verbose)
+               PrintFormat("%s: DOL purge LOW %s %.5f at %s", sym, lbl, levels[i].price,
+                           NyTimeStr(ServerToNy(barClose)));
+           }
+        }
+      else
+        {
+         if(prev.high < levels[i].price && last.high >= levels[i].price)
+           {
+            st.lastBullPurgeTime = barClose;
+            if(g_cfg.verbose)
+               PrintFormat("%s: DOL purge HIGH %s %.5f at %s", sym, lbl, levels[i].price,
+                           NyTimeStr(ServerToNy(barClose)));
+           }
+        }
+     }
+}
+
+bool PostPurgeAllows(const SymState &st, const int dir, const datetime formTime)
+{
+   if(!g_cfg.postDolPurgeRule) return true;
+   datetime purge = (dir > 0) ? st.lastBullPurgeTime : st.lastBearPurgeTime;
+   return (purge == 0 || formTime > purge);
 }
 
 // ------------------------------------------------------------------
@@ -770,6 +823,7 @@ void EvaluateSymbol(const string sym, SymState &st)
    MqlRates curM5 = m5[n5 - 1];
    DolLevel dolCands[];
    ComputeDolCandidates(sym, barClose, dolCands);
+   DetectDolPurges(sym, st, barClose, m5, n5);
    DolLevel dolLong, dolShort;
    bool hasDolLong = false, hasDolShort = false;
    if(g_cfg.htfScope == HTF_SCOPE_ON_PATH)
@@ -913,7 +967,14 @@ void EvaluateSymbol(const string sym, SymState &st)
            {
             invalid = true;
             invReason = "DOL_REACHED";
+            if(st.setupDir > 0) st.lastBullPurgeTime = barClose;
+            else st.lastBearPurgeTime = barClose;
            }
+        }
+      if(!invalid && !PostPurgeAllows(st, st.setupDir, st.setupFvgFormTime))
+        {
+         invalid = true;
+         invReason = "POST_DOL_PURGE_STALE_FVG";
         }
 
       if(invalid)
@@ -960,6 +1021,7 @@ void EvaluateSymbol(const string sym, SymState &st)
          if(opp > 0) continue;
          datetime tp = touched[i].tapTime;
          if(g_cfg.requireRetapAfterAsian && IsAsianTouchServer(tp)) continue;
+         if(!PostPurgeAllows(st, d, touched[i].z.formTime)) continue;
          if(tp < st.noArmBefore) continue;
          if(bestIdx < 0 || tp > bestTap)
            {

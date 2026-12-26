@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                    FVGEngine.mq5 |
-//|  FVG Engine — FX Expert Advisor (rulebook v0.3.6).              |
+//|  FVG Engine — FX Expert Advisor (rulebook v0.3.7).              |
 //|  Phase 2: news gating, daily limits, execution, trade logging,   |
 //|  OnTester sweep summary.                                         |
 //+------------------------------------------------------------------+
@@ -46,6 +46,7 @@ input ENUM_HTF_SCOPE InpHtfScope         = HTF_SCOPE_WITHIN_ATR;
 input double   InpHtfWithinAtrK          = 1.0;
 input bool     InpHtfFvgAsDol            = false;
 input bool     InpRequireRetapAfterAsian = true;
+input bool     InpPostDolPurgeRule       = true;
 input ENUM_WICK_POLICY InpHtfWickPolicy  = WICK_CLOSED_BARS;
 input bool     InpFvgRequireSameColour   = false;
 input ENUM_FVG_BOUNDS InpFvgZoneBounds   = FVG_WICK;
@@ -136,6 +137,7 @@ void ApplyInputs(EaConfig &c)
    c.htfWithinAtrK = InpHtfWithinAtrK;
    c.htfFvgAsDol = InpHtfFvgAsDol;
    c.requireRetapAfterAsian = InpRequireRetapAfterAsian;
+   c.postDolPurgeRule = InpPostDolPurgeRule;
    c.wickPolicy = InpHtfWickPolicy;
    c.fvgRequireSameColour = InpFvgRequireSameColour;
    c.fvgZoneBounds = InpFvgZoneBounds;

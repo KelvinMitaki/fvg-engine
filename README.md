@@ -2,7 +2,7 @@
 
 Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert Advisor, developed and forward-tested locally on macOS against broker demo accounts.
 
-**Status:** Phase 2 FX EA implemented (rulebook `v0.3.6`): HTF FVG/MSS/OB/DOL state machine, `within_atr` K=1 opposing-FVG bias, Asian HTF retap rule, weekly/monthly DOL only, news gating (FOMC/NFP/CPI/PPI), daily limits, execution (market/limit, BE 2R, TP 3R), candidate/trade/sweep CSV logs, headless calendar exporter and X1–X3 sweep tooling. First profile: **FX (M5 confirmation)**; current work is wider-sample validation and further rule review. Indices (M1 MSS), metals and oil follow after FX is nailed down.
+**Status:** Phase 2 FX EA implemented (rulebook `v0.3.7`): HTF FVG/MSS/OB/DOL state machine, `within_atr` K=1 opposing-FVG bias, Asian HTF retap rule, post-DOL-purge continuation rule, weekly/monthly DOL only, news gating (FOMC/NFP/CPI/PPI), daily limits, execution (market/limit, BE 2R, TP 3R), candidate/trade/sweep CSV logs, headless calendar exporter and X1–X3 sweep tooling. First profile: **FX (M5 confirmation)**; current work is wider-sample validation and further rule review. Indices (M1 MSS), metals and oil follow after FX is nailed down.
 
 ## Decisions so far
 
@@ -17,7 +17,7 @@ Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert
 
 ## Layout
 
-- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3.6`).
+- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3.7`).
 - `rules/VARIABLES.md` — parameter registry: defaults, sweep ranges, hypothesis-per-variable and experiment matrix.
 - `rules/EVIDENCE.md` — evidence synthesis from the 83-thread Discord review corpus + v0.2 → v0.3 reconciliation (superseded screenshot-derived assumptions).
 - `docs/HANDOFF.md` — summary of decisions and context so far.

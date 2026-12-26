@@ -1,6 +1,6 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.3.6` (2026-12-26)
+Version: `v0.3.7` (2026-12-26)
 Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
 Companion documents:
@@ -209,6 +209,7 @@ With bias valid in the trade direction:
 2. **Arm the setup when price trades into that HTF FVG** (for a bullish FVG: `low ≤ zone_top`).
    - Each re-touch of a still-valid HTF FVG can arm the setup again.
    - **Asian touch rule (v0.3.5):** an HTF FVG touch episode that **starts during the Asian session (17:00–00:59 NY)** does not arm a setup. If price traded into the HTF FVG during Asia, it must leave and **re-trade/reclaim it as a fresh touch episode at or after 01:00 NY** before an entry may be considered. A touch episode still running from Asia into 01:00 without a fresh re-touch does not qualify. This aligns setup activation with SESS-1 (Asian session never traded; setups there ignored). The EA toggle is `InpRequireRetapAfterAsian` (default `true`).
+   - **Post-DOL-purge rule (v0.3.7):** if a DOL low/high has just been purged, only HTF FVGs formed **after** that purge may arm/setup in the purge direction; pre-purge FVGs (including one formed on the purge leg) are skipped/invalidated (`POST_DOL_PURGE_STALE_FVG`). See §4.4.
 3. **Setup precedence:** if several valid aligned HTF FVGs are eligible, the **most recently tapped** one wins (exact tie: higher timeframe first, H4 → H1). The newest tap becomes the active setup; once a setup is active it stays active until invalidated (§4.3) or DOL is reached. A newer HTF FVG does not replace an active setup while the active setup remains valid.
 4. While armed, watch the entry timeframes for the LTF trigger (§6). An entry may occur only while the HTF setup is still valid (§4.3).
 
@@ -239,10 +240,14 @@ While the current HTF candle is still open and price is beyond the zone, the FVG
 
 Daily/risk limits and session/news windows can also stop the day for the setup. A new qualifying HTF FVG can start a new setup afterwards.
 
-### 4.4 Post-DOL-purge continuation — HTF-4 (RULE, quantification OPEN)
+### 4.4 Post-DOL-purge continuation — HTF-4 (RULE, v0.3.7)
 
-- If price **purges/reaches a DOL** and does **not** consolidate or reverse — it stays strongly directional — then forms a **new HTF FVG** and trades into it, entries from that new FVG are allowed (normal LTF trigger rules apply).
-- **OPEN — how to encode "did not consolidate / stayed directional"** vs a reversal after the purge. Candidate features: consecutive closes beyond DOL, displacement size in ADR units, time spent beyond the level without closing back inside, absence of an opposing MSS, HTF close structure. To be tested and chosen from data.
+- **Rule (trader clarification 2026-12-26):** when price **purges/reaches a DOL** (takes out a DOL low/high), an HTF FVG that formed **at or before the purge** is stale and must **not** arm a setup or be used for a continuation entry from that zone. For example, after a bearish 1H FVG forms while price purges the weekly/previous-week low, do not short from that FVG; wait for **another HTF FVG (H1/H2/H3/H4) to form on the leg lower** after the purge, confirming price did not reverse and expand, then trade into that new FVG normally. Long mirror: wait for a new HTF FVG formed on the leg higher after a high DOL purge.
+- **Mechanics implemented (EA):**
+  - Purge times are tracked per symbol/direction: (a) crossing a fixed previous-week/previous-month high/low DOL level (`PW_H/L`, `PM_H/L`), and (b) `DOL_REACHED` invalidation of an active setup (any DOL level).
+  - A setup arm or active setup is rejected if its HTF FVG `formTime <= last purge time` for its direction; reason `POST_DOL_PURGE_STALE_FVG`. Only FVGs formed **after** the purge are eligible; normal HTF-lookback, tap, retap, bias, DOL-room and LTF trigger rules then apply.
+  - Toggle: `InpPostDolPurgeRule` (default `true`).
+- The earlier "quantify did-not-consolidate/stay-directional" feature list remains a future refinement; the v0.3.7 rule uses the new-HTFFVG-after-purge confirmation as the deterministic continuation test.
 
 ### 4.5 Superseded v0.2 assumptions
 
@@ -532,13 +537,13 @@ Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades)
 
 ---
 
-## 12. Status and open items (v0.3.6)
+## 12. Status and open items (v0.3.7)
 
 ### A. Rule decisions — resolved (trader answers + defaults adopted)
 
 No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, #9 explicitly; the other defaults were accepted on 2026-12-25.
 
-| # | Item | Resolution (v0.3.6) |
+| # | Item | Resolution (v0.3.7) |
 |---|---|---|
 | 1 | FVG precision | No colour filter; wick-based zone `high(c1)→low(c3)`; gaps excluded; no min size |
 | 2 | DOL anchors | Current + previous week/month highs/lows, plus near edge of untaken valid opposing HTF FVGs (v0.3.4); touch = reached. Daily highs/lows deferred to a future extension with more context/data/backtesting |
@@ -557,13 +562,14 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 | 15 | Cross-pair sequencing | Chronological trigger order across symbols: earlier trigger takes the single account slot first; a pair that formed an HTF FVG but was never traded into has no armed setup and does not reserve the slot; after the earlier trade closes, later pairs can enter on their own later triggers; same-bar ties use ENT-7 (v0.3.4) |
 | 16 | Asian HTF FVG touch / retap | An HTF FVG touch episode starting 17:00–00:59 NY does not arm a setup; price must retrade/reclaim it as a fresh touch episode at/after 01:00 NY (v0.3.5). A/B on 2025 H1: both the DOL revert + retap rule improved final PF from 0.51 to 0.71 and net from −$18.8k to −$8.8k (still negative; wider sample pending) |
 | 17 | Pending-order bias cancellation & trigger DOL refresh | **Tested and rejected (v0.3.6).** With within_atr K=1 on 2025 H1: clean scope PF 0.79 / −$6,359 / 177 opens; cancel-pending-on-bias PF 0.66 / −$11,559 / 195 opens; trigger DOL state refresh PF 0.69 / −$10,270 / 190 opens. Both attempted fixes were reverted; the 2025-01-20 AUDUSD sandwich trade is already blocked at signal by within_atr scope (`BIAS_OPPOSING_FVG`, H2 bull dist 3.1p vs H2 ATR ~18p) |
+| 18 | Post-DOL-purge continuation | **Implemented v0.3.7.** After a DOL purge, pre-purge/purge-leg HTF FVGs cannot arm or remain active (`POST_DOL_PURGE_STALE_FVG`); only a fresh HTF FVG formed after the purge (on the leg lower for shorts / higher for longs) may set up. 2025 H1: 149 opens vs 177, net −$5,139 vs −$6,359, PF 0.79, DD 15.8% vs 17.4%; removes the 2025-01-13 AUDUSD H2 continuation shorts after the prior DOL low purge |
 
 ### B. Quantifications to settle by backtest / data (no user answer needed unless you disagree with the proposed metric)
 
 - **HTF opposing-FVG lookback framework:** default 300 HTF bars (per TF) and scope `within_atr` K=1.0 (v0.3.6); test 100 / 200 / 300 / 500 and K / scope alternatives (`at_price`, `on_path_to_dol`, `all_valid`); label features per candidate.
 - **ADR → planned SL:** `sl_adr_multiplier` per pair (seed 0.16 from EURUSD 8/50) and N = 3/4/5 days.
 - **"Noisy M5" → M15 escalation:** efficiency ratio / whipsaw-count thresholds; post-news M1→M5 revert threshold/time.
-- **Post-DOL-purge continuation classification:** feature set and thresholds (§4.4).
+- **Post-DOL-purge continuation refinement:** simple v0.3.7 rule implemented (fresh HTF FVG formed after purge required); optional strength classifier (closes beyond, displacement/ADR, time beyond, counter-MSS absence) remains a future refinement (§4.4).
 - **"Largest pronunciation/movement" multi-asset score:** displacement/ADR vs tick-volume z-score vs recent-range z-score.
 - **PPI "how fast" trigger:** always-on PPI rule vs speed-gated.
 - **Risk/exit sweeps:** risk 0.25/0.5/0.75%; TP 2.5/3/4; max losses 2/3/4; daily loss cap 1.0/1.5/2.0%; BE 2R vs 1.5/2.5R or off; SL buffer; FVG min gap.
@@ -583,6 +589,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 
 ## 13. Change log
 
+- **v0.3.7 (2026-12-26):** post-DOL-purge continuation rule added — after a DOL purge, HTF FVGs formed at/before the purge are stale (`POST_DOL_PURGE_STALE_FVG`); require a fresh HTF FVG formed after the purge on the continuation leg (lower for shorts, higher for longs). 2025 H1: opens 177→149, net −$6,359→−$5,139, PF 0.791, DD 17.4%→15.8%. Toggle `InpPostDolPurgeRule=true`.
 - **v0.3.6 (2026-12-26):** opposing-FVG scope default changed from `at_price` to `within_atr` K=1.0 after the 2025-01-20 AUDUSD sandwich trade (price between bearish setup FVG and bullish opposing FVG) and scope A/B on 2025 H1: within_atr K=1 PF 0.79 / −$6,359 / DD 17.4% vs at_price 0.71 / −$8,594 / DD 19.8%; on_path 0.67 / −$8,319; within_atr K=2/3/5 0.65/0.59/0.54; all_valid PF 0.56 / −$5,570 / 67 trades. Pending-bias cancellation and trigger-time DOL state refresh were tested and rejected. New v0.3.6 candidate/trade review logs exported to `data/analysis/v6_review/`.
 - **v0.3.5 (2026-12-26):** trader-requested rule corrections after trade review — reverted opposing HTF FVG as a DOL candidate (weekly/monthly highs/lows only; `InpHtfFvgAsDol=false` research toggle retained); added Asian HTF FVG touch rule (touch episodes starting 17:00–00:59 NY do not arm; price must re-trade/reclaim from 01:00 NY onward; `InpRequireRetapAfterAsian=true`). Isolated and combined A/B on 2025 H1: baseline PF 0.51 / −$18,801; no-FVG-DOL PF 0.56 / −$13,958; retap-only PF 0.71 / −$12,376; both PF 0.71 / −$8,832 (DD 19.8%). Still no positive edge on this sample.
 - **v0.3.4 (2026-12-25, same day):** untaken valid opposing HTF FVGs (H4–H1, own-TF lookback) added to the DOL candidate set at their near edge (`FVG_<TF>_BEAR` bottom for longs, `FVG_<TF>_BULL` top for shorts); used as next draw with the same 3R room/retracement and setup-invalidation rules as weekly/monthly DOLs; cross-pair chronological sequencing clarified/documented (ENT-8).

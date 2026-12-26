@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.6) |
+//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.7) |
 //+------------------------------------------------------------------+
 #ifndef FVG_CONFIG_MQH
 #define FVG_CONFIG_MQH
@@ -44,6 +44,7 @@ struct EaConfig
    double             htfWithinAtrK;
    bool               htfFvgAsDol;         // include untaken opposing HTF FVG as DOL candidate
    bool               requireRetapAfterAsian; // ignore HTF FVG touch episodes starting in Asia
+   bool               postDolPurgeRule;    // after DOL purge require a fresh HTF FVG formed after purge
    // --- DOL
    double             dolMinRR;
    bool               dolHitCloseOnly;
@@ -121,6 +122,7 @@ void InitConfig(EaConfig &c)
    c.htfWithinAtrK = 1.0;
    c.htfFvgAsDol = false;
    c.requireRetapAfterAsian = true;
+   c.postDolPurgeRule = true;
 
    c.dolMinRR = 3.0;
    c.dolHitCloseOnly = false;

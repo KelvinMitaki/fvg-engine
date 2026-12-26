@@ -1,7 +1,7 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3.6` (2026-12-26)
-Companion to `rules/RULES.md` v0.3.6. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.7` (2026-12-26)
+Companion to `rules/RULES.md` v0.3.7. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
 Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
@@ -57,7 +57,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 |---|---|---|---|---|
 | D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low (**weekly/monthly only**, v0.3.5) | `InpHtfFvgAsDol=true` (v0.3.4 research toggle, worse on 2025 H1); all untaken weekly/monthly extremes | Opposing HTF FVG DOL reverted after 142 trades / 15.9% win / −$12,766 vs WM 95 / 19.5% / −$6,216; daily highs/lows later with more context/data/backtesting |
 | D2 | `dol_min_rr` | 3.0 | 2.5, 3.0, 4.0 | Room check before entry |
-| D3 | `post_dol_classifier` | TBD | features: closes beyond, displacement/ADR, time beyond, no opposing close, counter-MSS absent | Open question (RULES §4.4) |
+| D3 | `post_dol_purge_rule` | true (v0.3.7; `InpPostDolPurgeRule`) | false; future feature classifier | After DOL purge require a fresh HTF FVG formed after purge (pre-purge/purge-leg FVG stale); feature classifier for continuation strength still future refinement |
 | D4 | `post_dol_continuation_enabled` | true | false | Whether to allow post-purge setups at all |
 
 ## E. Entry, TF selection, retracement, re-entry
