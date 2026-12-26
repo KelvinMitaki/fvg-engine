@@ -148,6 +148,21 @@ int FindBarIndexByTime(MqlRates &r[], const datetime t)
    return -1;
 }
 
+// True when the bar's range overlaps the zone (price traded at/through it).
+bool ZoneOverlapsBar(const FvgZone &z, const MqlRates &bar)
+{
+   if(bar.high < bar.low) return false;
+   return (bar.low <= z.top && bar.high >= z.bottom);
+}
+
+// Distance from price to the nearest zone edge (0 when inside the zone).
+double DistanceToZone(const double price, const FvgZone &z)
+{
+   if(price < z.bottom) return z.bottom - price;
+   if(price > z.top) return price - z.top;
+   return 0.0;
+}
+
 // Latest touch-episode start (HTF bar time) for a valid zone, using closed
 // HTF bars plus the currently forming HTF bar. Formation bar itself excluded.
 bool LatestTouchEpisodeStart(MqlRates &closed[], const MqlRates &forming,

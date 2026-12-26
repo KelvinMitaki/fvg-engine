@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3.2-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.2`.
+Version: `v0.3.4-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.4`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3.2 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.4 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -57,6 +57,17 @@ The trader clarified the authoritative model after the screenshots were shared. 
 - **NFP/CPI:** pre-news entries **only 01:00–05:00 NY (pre-London + London)**; exit at 1:3RR or close at T−30min; post-news from T+5min on M1. London lunch (05:00–07:00) and later excluded.
 - All remaining defaults (FVG precision, DOL anchors/touch, entry-FVG window, retracement mechanics, daily reset/risk basis, concurrent positions, PPI rule) were adopted.
 - **Daily highs/lows as DOL** are explicitly deferred (revisit later with more context/data/backtesting).
+
+### v0.3.3 clarification — opposing HTF FVG scope
+
+- An opposing HTF FVG (H4/H3/H2/H1, own-TF 300-bar lookback) blocks a setup **only while price is trading at it and the zone has not been invalidated on its timeframe**. If price is far from the zone, entries are allowed; invalidated zones do not block.
+- EA default implements this as `htf_opposing_scope = at_price`: the latest closed M5 bar range must overlap the valid opposing zone.
+- The user's original corpus wording ("no opposing bearish FVG above") is therefore read narrowly: only an opposing zone currently being traded at, not every valid zone overhead.
+
+### v0.3.4 clarification — opposing HTF FVG as DOL and cross-pair order
+
+- A valid opposing HTF FVG that price is **close to but has not touched** does not block bias; it becomes the next draw on liquidity at its near edge (bearish bottom for longs; bullish top for shorts), alongside weekly/monthly highs/lows. If it is closer than 3R at the LTF trigger, wait for retracement per RULES §6.5; if price reaches it before entry, the setup is void (§4.3).
+- Cross-pair selection is chronological: earlier trigger takes the single account slot; an earlier-formed HTF FVG that was never traded into does not reserve the slot.
 
 ### What the corpus is still used for
 

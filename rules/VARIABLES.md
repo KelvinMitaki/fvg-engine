@@ -1,7 +1,7 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3.2` (2026-12-25)
-Companion to `rules/RULES.md` v0.3.2. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.4` (2026-12-25)
+Companion to `rules/RULES.md` v0.3.4. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
 Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
@@ -42,8 +42,8 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
 | C1 | `htf_bias_set` | H4, H3, H2, H1 | — | Fixed by rule |
-| C2 | `htf_lookback_bars` | 300 per TF | 100, 200, 300, 500, 1000 | User's suggested 300; test sensitivity |
-| C3 | `htf_opposing_scope` | `all_valid` | `on_path_to_dol`, `within_atr` | Which opposing FVGs block |
+| C2 | `htf_lookback_bars` | 300 per TF | 100, 200, 300, 500, 1000 | User's suggested 300; test sensitivity; each opposing FVG judged on its own TF |
+| C3 | `htf_opposing_scope` | `at_price` (v0.3.3) | `all_valid`, `on_path_to_dol`, `within_atr` | Which opposing FVGs block: default only a valid opposing FVG whose zone overlaps the latest closed M5 bar (price trading at it); distant/invalidated zones do not block |
 | C4 | `htf_opposing_max_atr` | 10 | 5, 10, 15, 20 | Distance cap if `within_atr` |
 | C5 | `htf_opposing_include_reclaimed` | true | false | Does a reclaimed opposing zone still block? |
 | C6 | `htf_fvg_min_age_bars` / `max_age_bars` | 0 / lookback | — | Optional setup age filter |
@@ -54,7 +54,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
-| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low | all untaken weekly/monthly extremes | Default adopted; daily highs/lows later with more context/data/backtesting |
+| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low; **untaken valid opposing HTF FVG near edge** (`FVG_<TF>_BEAR` bottom / `FVG_<TF>_BULL` top, v0.3.4) | weekly/monthly only (pre-v0.3.4 baseline); all untaken weekly/monthly extremes | Default adopted; valid opposing HTF FVGs near price become the next draw; daily highs/lows later with more context/data/backtesting |
 | D2 | `dol_min_rr` | 3.0 | 2.5, 3.0, 4.0 | Room check before entry |
 | D3 | `post_dol_classifier` | TBD | features: closes beyond, displacement/ADR, time beyond, no opposing close, counter-MSS absent | Open question (RULES §4.4) |
 | D4 | `post_dol_continuation_enabled` | true | false | Whether to allow post-purge setups at all |
@@ -136,6 +136,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | I1 | `signal_rank_metric` | `displacement_adr` | `tick_volume_z`, `range_z`, `fvg_size`, composite | "Largest pronunciation/movement" |
 | I2 | `rank_lookback_bars` | 20 | 10, 20, 50 | Window for z-scores |
 | I3 | `simultaneous_window` | same bar close | N seconds | Grouping simultaneous signals |
+| I4 | `cross_pair_priority` | `earliest_trigger` (v0.3.4, RULES §6.9) | same-bar ranking by I1 only | One account slot; earlier trigger wins; untouched HTF FVG does not reserve |
 
 ## J. Execution / logging
 
@@ -156,7 +157,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | X1 | "Widen SL to increase win rate?" | `sl_adr_multiplier` × `adr_lookback_days` | Grid F3 × F1 per pair; metrics: win rate, expectancy, profit factor, max DD, trade count. Look for stable plateau, not a spike. |
 | X2 | "Better at 1:2.5, 1:3, or 1:4?" | `tp_rr` (G3) | With BE at 2R on/off (G5); per pair and pooled. |
 | X3 | "2, 3 or 4 losses/day?" | `max_losses_day` (G8) × `max_daily_loss_pct` (G9) | Portfolio of 7 pairs; metric: expectancy, DD, number of trading days stopped. |
-| X4 | "How far back for opposing FVG?" | `htf_lookback_bars` (C2) × `htf_opposing_scope` (C3) | Candidate-level feature log: count/age/distance of opposing FVGs → conditional win-rate; then rule threshold. |
+| X4 | "How far back for opposing FVG?" | `htf_lookback_bars` (C2) × `htf_opposing_scope` (C3) | Default `at_price` (v0.3.3); candidate-level feature log: count/age/distance/TF of blocking opposing FVGs → conditional win-rate; then rule threshold. |
 | X5 | "When is M5 noisy → 15m?" | E4, E5, E6 | Compare V1+V2 vs V1+V2+V3; find metric cut-off that improves expectancy without killing trade count. |
 | X6 | "Post-news: 1m vs 5m switch" | E8, E9 | Post-release trade sample; compare fixed-time vs ATR-ratio switch. |
 | X7 | "Purged DOL: reverse or continue?" | D3, D4 | Label post-purge events; fit simple rule (closes beyond, displacement/ADR, time beyond) to separate continuation vs reversal. |

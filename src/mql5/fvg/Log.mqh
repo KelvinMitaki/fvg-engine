@@ -7,7 +7,7 @@
 #include "Utils.mqh"
 #include "NyTime.mqh"
 
-#define FVG_RULE_VERSION "v0.3.2"
+#define FVG_RULE_VERSION "v0.3.4"
 
 int g_logHandle = INVALID_HANDLE;
 
@@ -24,6 +24,7 @@ struct LogRecord
    string   htfTop;
    string   htfBottom;
    string   opposingCount;
+   string   opposingDetail;
    string   htfLookback;
    string   dolPrice;
    string   dolLabel;
@@ -55,6 +56,17 @@ struct LogRecord
    string   limitPrice;
    string   retraceCase;
    string   notes;
+   string   newsState;
+   string   newsEvents;
+   string   score;
+   string   execAction;
+   string   execReason;
+   string   lot;
+   string   ticket;
+   string   spreadPips;
+   string   dayLosses;
+   string   dayPnlPct;
+   string   dayStopped;
   };
 
 void InitLogRecord(LogRecord &r)
@@ -70,6 +82,7 @@ void InitLogRecord(LogRecord &r)
    r.htfTop = "";
    r.htfBottom = "";
    r.opposingCount = "";
+   r.opposingDetail = "";
    r.htfLookback = "";
    r.dolPrice = "";
    r.dolLabel = "";
@@ -101,6 +114,17 @@ void InitLogRecord(LogRecord &r)
    r.limitPrice = "";
    r.retraceCase = "";
    r.notes = "";
+   r.newsState = "";
+   r.newsEvents = "";
+   r.score = "";
+   r.execAction = "";
+   r.execReason = "";
+   r.lot = "";
+   r.ticket = "";
+   r.spreadPips = "";
+   r.dayLosses = "";
+   r.dayPnlPct = "";
+   r.dayStopped = "";
   }
 
 string NumStr(const double v, const int digits = 5)
@@ -109,11 +133,19 @@ string NumStr(const double v, const int digits = 5)
    return DoubleToString(v, digits);
   }
 
-bool LogOpen(const string file)
+bool LogOpen(const string file, const bool append = true)
   {
-   g_logHandle = FileOpen(file, FILE_READ | FILE_WRITE | FILE_TXT | FILE_ANSI);
    bool fresh = false;
-   if(g_logHandle == INVALID_HANDLE)
+   if(append)
+     {
+      g_logHandle = FileOpen(file, FILE_READ | FILE_WRITE | FILE_TXT | FILE_ANSI);
+      if(g_logHandle == INVALID_HANDLE)
+        {
+         g_logHandle = FileOpen(file, FILE_WRITE | FILE_TXT | FILE_ANSI);
+         fresh = true;
+        }
+     }
+   else
      {
       g_logHandle = FileOpen(file, FILE_WRITE | FILE_TXT | FILE_ANSI);
       fresh = true;
@@ -126,12 +158,14 @@ bool LogOpen(const string file)
      {
       string hdr =
          "ts_ny,ts_utc,ts_server,event,symbol,direction,session,"
-         "htf_tf,htf_form_ny,htf_tap_ny,htf_top,htf_bottom,opposing_count,htf_lookback,"
+         "htf_tf,htf_form_ny,htf_tap_ny,htf_top,htf_bottom,opposing_count,opposing_detail,htf_lookback,"
          "dol_price,dol_label,dol_dist,dol_room_r,dol_min_rr,"
          "entry_tf,mss_tf,fvg_tf,mss_swing_ny,mss_swing_price,mss_confirm_ny,"
          "fvg_form_ny,fvg_top,fvg_bottom,fvg_touches,trigger_ny,"
          "entry_ref,sl,sl_dist_pips,sl_planned,adr,adr_n,sl_adr_mult,sl_tol_pips,sl_dist_ok,"
-         "decision,reason,limit_price,retrace_case,notes,rule_version\n";
+         "decision,reason,limit_price,retrace_case,notes,"
+         "news_state,news_events,score,exec_action,exec_reason,lot,ticket,spread_pips,"
+         "day_losses,day_pnl_pct,day_stopped,rule_version\n";
       FileWriteString(g_logHandle, hdr);
      }
    else
@@ -168,6 +202,7 @@ void LogWrite(LogRecord &r)
    line += CsvField(r.htfTop) + ",";
    line += CsvField(r.htfBottom) + ",";
    line += CsvField(r.opposingCount) + ",";
+   line += CsvField(r.opposingDetail) + ",";
    line += CsvField(r.htfLookback) + ",";
    line += CsvField(r.dolPrice) + ",";
    line += CsvField(r.dolLabel) + ",";
@@ -199,6 +234,17 @@ void LogWrite(LogRecord &r)
    line += CsvField(r.limitPrice) + ",";
    line += CsvField(r.retraceCase) + ",";
    line += CsvField(r.notes) + ",";
+   line += CsvField(r.newsState) + ",";
+   line += CsvField(r.newsEvents) + ",";
+   line += CsvField(r.score) + ",";
+   line += CsvField(r.execAction) + ",";
+   line += CsvField(r.execReason) + ",";
+   line += CsvField(r.lot) + ",";
+   line += CsvField(r.ticket) + ",";
+   line += CsvField(r.spreadPips) + ",";
+   line += CsvField(r.dayLosses) + ",";
+   line += CsvField(r.dayPnlPct) + ",";
+   line += CsvField(r.dayStopped) + ",";
    line += CsvField(FVG_RULE_VERSION) + "\n";
    FileWriteString(g_logHandle, line);
    FileFlush(g_logHandle);

@@ -131,6 +131,13 @@ datetime ServerToNy(const datetime srv)
    return UtcToNy(ServerToUtc(srv));
 }
 
+// real UTC timestamp -> broker server wall-clock value
+datetime UtcToServer(const datetime utc)
+{
+   long off = g_srvStdOffsetSec + ((g_srvEuDst && IsEuDstUtc(utc)) ? 3600 : 0);
+   return (datetime)((long)utc + off);
+}
+
 int NyMinutesOfDay(const datetime ny)
 {
    MqlDateTime dt;

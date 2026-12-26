@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — shared types (v0.3.2 rulebook)                    |
+//|  FVG Engine — shared types (v0.3.4 rulebook)                    |
 //+------------------------------------------------------------------+
 #ifndef FVG_TYPES_MQH
 #define FVG_TYPES_MQH
@@ -35,9 +35,10 @@ enum ENUM_WICK_POLICY
 
 enum ENUM_HTF_SCOPE
   {
-   HTF_SCOPE_ALL_VALID = 0,
-   HTF_SCOPE_ON_PATH   = 1,
-   HTF_SCOPE_WITHIN_ATR = 2
+   HTF_SCOPE_ALL_VALID = 0, // any valid opposing FVG in the lookback window
+   HTF_SCOPE_ON_PATH   = 1, // opposing FVG between price and intended DOL
+   HTF_SCOPE_WITHIN_ATR = 2, // opposing FVG within K x ATR(TF) of price
+   HTF_SCOPE_AT_PRICE  = 3  // default: opposing FVG only while price trades at it
   };
 
 enum ENUM_ENTRY_FVG_WINDOW
@@ -55,15 +56,26 @@ enum ENUM_RETRACE_MODE
 
 enum ENUM_NEWS_SOURCE
   {
-   NEWS_NONE = 0,
-   NEWS_LIVE = 1,
-   NEWS_CSV  = 2
+   NEWS_AUTO = 0,  // CSV in Strategy Tester, live calendar otherwise
+   NEWS_NONE = 1,  // news gating disabled (research only)
+   NEWS_LIVE = 2,  // MT5 built-in economic calendar
+   NEWS_CSV  = 3   // exported CSV snapshot
   };
 
 enum ENUM_NEWS_FAIL
   {
    NEWS_FAIL_CLOSED = 0,
    NEWS_FAIL_OPEN   = 1
+  };
+
+enum ENUM_NEWS_KIND
+  {
+   NEWS_KIND_NONE         = 0,
+   NEWS_KIND_FOMC_DECISION = 1,
+   NEWS_KIND_FOMC_PRESSER  = 2,
+   NEWS_KIND_NFP          = 3,
+   NEWS_KIND_CPI          = 4,
+   NEWS_KIND_PPI          = 5
   };
 
 enum ENUM_SESSION
@@ -132,6 +144,36 @@ struct MqlBar       // compact closed bar for synthetic tests
    double   high;
    double   low;
    double   close;
+  };
+
+struct ExecCandidate   // in-window trigger handed to the execution layer
+  {
+   bool     valid;
+   string   symbol;
+   int      dir;
+   bool     enterNow;      // true = market at signal close, false = retracement limit
+   double   refPrice;
+   double   sl;
+   double   limitPrice;
+   double   score;
+   int      mssTf;
+   int      fvgTf;
+   string   reason;
+   // context copied for execution / trade metadata
+   datetime triggerServer;
+   double   adr;
+   double   plannedSl;
+   double   dolPrice;
+   double   dolRoomR;
+   string   dolLabel;
+   datetime setupTapTime;
+   datetime setupFormTime;
+   double   setupTop;
+   double   setupBottom;
+   int      setupTf;
+   bool     preWin;
+   string   newsState;
+   string   newsEvents;
   };
 
 #endif // FVG_TYPES_MQH

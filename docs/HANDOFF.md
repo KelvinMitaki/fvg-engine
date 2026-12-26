@@ -3,9 +3,9 @@
 Date: 2026-12-25 (updated after the trader's authoritative v0.3 rule clarifications)
 Purpose: preserve the context and decisions from the strategy discussion and the corpus review.
 
-## 1. The strategy (authoritative — see `rules/RULES.md` v0.3.2)
+## 1. The strategy (authoritative — see `rules/RULES.md` v0.3.4)
 
-Full normative rules are in **`rules/RULES.md` v0.3.2**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
+Full normative rules are in **`rules/RULES.md` v0.3.4**; parameters and sweep ranges are in **`rules/VARIABLES.md`**. Summary:
 
 - **FVG-only continuation model.** No reversal/turtle-soup setups, no IOFED, no `FVG+OB` confluence zones. Order blocks are used **only** to place the stop loss.
 - **Definitions (mechanical):**
@@ -14,13 +14,13 @@ Full normative rules are in **`rules/RULES.md` v0.3.2**; parameters and sweep ra
   - MSS/BOS = 3-candle swing high/low (middle high > neighbours), later candle **closes** above the swing wick; no expiry; long-wick exception deferred.
   - OB = down candle (bull) / up candle (bear); SL below/above the body of the lowest/highest OB formed before the MSS expansion.
   - HTF = **H4, H3, H2, H1 only** (weekly/daily removed).
-  - DOL = **weekly and monthly highs/lows only** now; daily highs/lows can be revisited later with more context/data/backtesting. Setup invalidated when price reaches DOL.
-- **Flow:** no opposing HTF FVG (lookback, start 300 bars/TF) → wait for a valid HTF FVG on any HTF → wait for price to trade into it → entry-TF MSS + qualifying FVG (M5+M5, M5+M15, M15+M15 when M5 noisy; M1+M1 post-news) → entry at signal close; retracement waits only for (1) DOL closer than 3R or (2) price already beyond planned SL distance +1 pip → SL at lowest/highest OB body → TP 1:3RR → BE at 2R.
+  - DOL = **weekly and monthly highs/lows, plus untaken valid opposing HTF FVG near edges** (`FVG_<TF>_BEAR` bottom for longs / `FVG_<TF>_BULL` top for shorts, v0.3.4); daily highs/lows can be revisited later with more context/data/backtesting. Setup invalidated when price reaches DOL; near-but-untouched opposing FVGs do not block bias and become the next draw (3R room / retracement applies).
+- **Flow:** no **valid opposing HTF FVG that price is currently trading at** (H4–H1, own-TF 300-bar lookback; distant or invalidated opposing zones do not block) → wait for a valid HTF FVG on any HTF → wait for price to trade into it (most recent tap wins if several are eligible; active setup persists until invalidated/DOL) → entry-TF MSS + qualifying FVG (M5+M5, M5+M15, M15+M15 when M5 noisy; M1+M1 post-news) → entry at signal close; retracement waits only for (1) DOL closer than 3R or (2) price already beyond planned SL distance +1 pip → SL at lowest/highest OB body → TP 1:3RR → BE at 2R.
 - **SL sizing:** derived from the asset's 3–5 day average daily range (e.g. EURUSD ~8 pips when ADR ~50; scales with ADR); 1 pip tolerance.
 - **Risk / daily limits:** risk 0.5% of equity at entry; one 3RR win stops the day; 3 losses or 1.5% of day-start equity stops the day; breakevens do not count. Reset 00:00 NY. Re-entry: new MSS or reused old MSS + new M5/M15 FVG; SL on a reused-MSS re-entry is recomputed from the stop-out bar to the new trigger.
 - **Sessions (NY local time):** Asian 17:00–00:59 never traded; entries 01:00–13:00 (pre-London 01–02, London 02–05, lunch 05–07, NY 07–11, late-London 11–13); nothing after 13:00 except FOMC press-conference window 14:31–15:00. "EST" = NY local clock (UTC−4 summer / UTC−5 winter).
 - **News:** high-impact = FOMC (decision + press conference), NFP, CPI, PPI (conditional). Never during release. NFP/CPI: pre-news entries **only 01:00–05:00 NY** (pre-London + London; no lunch 05:00–07:00 or NY pre-news); exit at 1:3RR or T−30min; resume ≥T+5 on M1. FOMC: normal morning entries 01:00–13:00 allowed; all positions closed before 14:00 NY; if the day already hit a 1:3RR win, skip FOMC; otherwise trade after the press conference 14:31–15:00. PPI: may hold through; pre-PPI entry at least 1h before.
-- **Multi-asset:** when several assets trigger together, choose the one with the largest movement ("pronunciation"); metric to be calibrated.
+- **Multi-asset / cross-pair order (RULES §6.9):** chronological first-come-first-served by trigger bar close across symbols; one account-wide position/pending slot; an earlier-formed HTF FVG that was never traded into does not arm or reserve the slot; same-bar simultaneous triggers use largest movement ("pronunciation"; metric to be calibrated).
 - **Grading:** assigned after the fact by the trader; not part of the EA logic.
 
 All rule decisions are resolved (defaults adopted where not explicitly answered); remaining items are calibrations in `rules/RULES.md` §12.B and deferred items in §12.C. Parameters in `rules/VARIABLES.md`.
@@ -53,9 +53,18 @@ All rule decisions are resolved (defaults adopted where not explicitly answered)
 ## 5. Open items — see `rules/RULES.md` §12
 
 A. Rule decisions: all resolved (trader answers + defaults adopted, `rules/RULES.md` §12.A). No blocking rule question remains.
-B. Calibrations via backtest (`rules/VARIABLES.md` §K — SL/ADR multiplier, TP RR, loss limits, HTF lookback scope, noise thresholds, post-DOL classifier, multi-asset metric, PPI gating, wick-through policy, retracement expiry, pre-window handling).
+B. Calibrations via backtest (`rules/VARIABLES.md` §K — SL/ADR multiplier, TP RR, loss limits, HTF lookback sensitivity around the v0.3.3 `at_price` default, noise thresholds, post-DOL classifier, multi-asset metric, PPI gating, wick-through policy, retracement expiry, pre-window handling).
 C. Deferred: indices/metals/oil profiles, daily highs/lows as future DOL extension, futures vs CFD data, broker bar alignment, Friday/holiday handling, calendar fail mode, spread/slippage.
 
 ## 6. Session / project move
 
 This session was moved from `/Users/kelvinmitaki/workspace/budj` to `/Users/kelvinmitaki/workspace/fvg-engine`.
+
+## 7. Current implementation status (2026-12-25)
+
+- **EA source:** `src/mql5/FVGEngine.mq5` + modular includes under `src/mql5/fvg/` (`Types`, `Utils`, `NyTime`, `Sessions`, `Config`, `Bars`, `Fvg`, `Mss`, `Ob`, `Dol`, `NewsClass`, `Risk`, `Log`, `TradeLog`, `News`, `Engine`, `Execution`). Rule version string `v0.3.4`.
+- **Phase 1/2 implemented:** NY clock/session mapping; FVG/MSS/OB/DOL detection (weekly/monthly levels + untaken opposing HTF FVG near edges as DOL); HTF setup state machine with `at_price` opposing-FVG bias scope; news gating (FOMC/NFP/CPI/PPI, pre-news close, post-news M1/M1); daily loss/win limits; chronological cross-pair execution with one account-wide slot; market/limit entries, BE at 2R, TP 3R, pending cancellation, restart reconciliation; candidate/trade/sweep CSV logs.
+- **News snapshot:** calendar exporter `src/mql5/FVGCalendarExport.mq5` is run headlessly with `config/fvg_news_export.ini` + `MQL5/Presets/fvg_news_export.set`; it writes `MQL5/Files/fvg_news.csv` (header `utc_time,ny_time,server_time,currency,country,importance,kind,event_name,event_id`; optional raw dump `fvg_news_raw.csv`). For Strategy Tester, copy `fvg_news.csv` to `Terminal/Common/Files/` because the tester sandbox wipes local `MQL5/Files`.
+- **News classifier:** headline-only per relevant currency, country-gated (EUR uses country `EU` only); FOMC decision + press conference only; NFP `Nonfarm Payrolls` only; CPI/PPI with exclusions per RULES §9; dedupe keeps highest-importance variant per `(utc, currency, kind)`. Known open item: EUR snapshot contains both flash and final HICP releases; decide whether final HICP should be excluded from blackout.
+- **Backtest workflow:** use `docs/BACKTESTING.md` §6 for the headless `wine terminal64.exe /config:...` commands, sandbox output paths, and input/log notes. Tester log output is wiped at the start of each run; copy outputs to `.cache/` if you need to keep them. The active agent folder is `Tester/Agent-127.0.0.1-<n>/MQL5/Files/` (`n` can change between runs; pick the newest by timestamp).
+- **Latest validation run (`.cache/run_exec_all7_v4`, 2026-12-26):** 2025-01-01..2025-06-30 all 7 pairs, 1-minute OHLC, rule v0.3.4 — 238 opens / 237 closes (36 TP, 172 SL, 27 BE, 2 news closes), net −$18,801, PF 0.52, equity DD 39.95%. News gating fired (NFP/CPI blackout, PPI block, FOMC blackout, pre-news closes). FVG-DOL path fired (9,384 trigger rows with `FVG_<TF>_BEAR/BULL` target; 506 setups invalidated by `DOL_REACHED` at an FVG DOL; 140 retracement waits with an FVG DOL). This is a rule-validation sample, not a tuned result — X1–X3 sweeps and a wider 2022–2025 sample are still pending.

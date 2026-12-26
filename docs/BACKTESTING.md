@@ -22,7 +22,7 @@ Related: `rules/VARIABLES.md`, `rules/RULES.md`, `docs/HANDOFF.md`.
 
 ## 2. What the tester is weak at (and where Python helps)
 
-- **Per-candidate conditional analysis:** "do entries with >2 opposing H4 FVGs within 300 bars do worse than entries with none?" The tester only summarises trades, not candidate features. **Fix:** the EA logs every evaluated candidate with its features to CSV. Python analyses that dataset.
+- **Per-candidate conditional analysis:** "do entries blocked by an opposing H4 FVG at price do worse than entries with none?" (or, under the broader research scope, ">2 valid opposing H4 FVGs within 300 bars"). The tester only summarises trades, not candidate features. **Fix:** the EA logs every evaluated candidate with its features to CSV. Python analyses that dataset.
 - **Multi-metric Pareto views:** the optimizer optimises one criterion; it can report a small set of values via `OnTester`, but cross-run ranking on many metrics is easier in pandas.
 - **Walk-forward / out-of-sample automation:** the tester has forward mode, but systematic rolling walk-forward, parameter stability heatmaps, bootstrap confidence intervals, per-pair consistency checks are far easier in Python.
 - **Data quality diagnostics:** bar/gap/session alignment checks between broker history and screenshot eras; feature distributions. Python.
@@ -59,3 +59,64 @@ Related: `rules/VARIABLES.md`, `rules/RULES.md`, `docs/HANDOFF.md`.
 | Conditional win rates, feature buckets, classifier research | Python (pandas) on candidate/trade CSVs |
 | Walk-forward, stability, bootstrap, cross-pair consistency | Python |
 | Live calendar, execution, journal | MQL5 EA (forward demo) |
+
+## 6. Phase 2 headless workflow (macOS, 2026-12-25)
+
+The terminal tree lives at `~/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5` (referred to below as `$MT5`). `terminal64.exe` is launched through the bundled Wine binary; close any GUI MT5 first.
+
+### 6.1 Compile
+
+```bash
+scripts/compile_mql5.sh FVGEngine.mq5              # EA
+scripts/compile_mql5.sh FVGCalendarExport.mq5 script  # calendar snapshot exporter
+```
+
+Both copy `src/mql5/` into the MT5 tree and compile with `MetaEditor64.exe` via Wine.
+
+### 6.2 Refresh the news snapshot (headless)
+
+`config/fvg_news_export.ini` points at `FVGEngine\FVGCalendarExport` with parameters from `MQL5/Presets/fvg_news_export.set` (`Symbol=EURUSD`, `Period=M5`, `ShutdownTerminal=1`). It exits automatically (~1–2 min):
+
+```bash
+WINEPREFIX="$HOME/Library/Application Support/net.metaquotes.wine.metatrader5" WINEDEBUG=-all \
+  "/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine" \
+  "C:\\Program Files\\MetaTrader 5\\terminal64.exe" \
+  /config:"C:\\Program Files\\MetaTrader 5\\config\\fvg_news_export.ini"
+```
+
+- Output: `$MT5/MQL5/Files/fvg_news.csv` (plus optional `fvg_news_raw.csv` when `InpDumpAll=true` in the preset).
+- Header: `utc_time,ny_time,server_time,currency,country,importance,kind,event_name,event_id`; `kind` is `FOMC_DECISION | FOMC_PRESSER | NFP | CPI | PPI`; `importance` is 1/2/3. The loader reads UTC and uses the configured NY conversion for gating.
+- Copy to Common/Files for the Strategy Tester (the tester sandbox wipes local `MQL5/Files` at run start and cannot open the live calendar):
+
+```bash
+cp "$MT5/MQL5/Files/fvg_news.csv" \
+  "$HOME/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/users/kelvinmitaki/AppData/Roaming/MetaQuotes/Terminal/Common/Files/fvg_news.csv"
+```
+
+- Loader: `NewsLoadCsv()` opens local `MQL5/Files` first, then `FILE_COMMON`; default fail mode is closed (`NEWS_FAIL_CLOSED`).
+- Classifier (RULES §9.1): headline-only per relevant currency, country-gated (EUR requires `EU`; national DE/FR/ES/IT releases excluded); FOMC decision/statement + press conference only; NFP is `Nonfarm Payrolls` only (ADP/private payrolls excluded); CPI/PPI exclusions include Tokyo CPI, Cleveland Fed median/trimmed/weighted means; PPI includes Japan `Corporate Goods Price Index` and Canada `IPPI`.
+- Dedupe: same `(utc, currency, kind)` keeps the highest-importance row (name tie-break), in both exporter and EA loader. Current snapshot has one event per release: USD 59 CPI/NFP/PPI, FOMC 40+40; EUR has both flash and final HICP (120 CPI); GBP source-calendar gaps leave fewer CPI/PPI rows. EUR final HICP policy is still an open question.
+
+### 6.3 Run the Strategy Tester headless
+
+Example config: `$MT5/config/fvg_all7_exec.ini` (EURUSD/M5 chart selects the tick source only; the EA scans `InpSymbols`; current sample 2025.01.01–2025.06.30, Model=1 = 1-minute OHLC, Deposit 50000, `ShutdownTerminal=1`).
+
+```bash
+WINEPREFIX="$HOME/Library/Application Support/net.metaquotes.wine.metatrader5" WINEDEBUG=-all \
+  "/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine" \
+  "C:\\Program Files\\MetaTrader 5\\terminal64.exe" \
+  /config:"C:\\Program Files\\MetaTrader 5\\config\\fvg_all7_exec.ini"
+```
+
+- Outputs land in `$MT5/Tester/Agent-127.0.0.1-<n>/MQL5/Files/` (the agent number can be 3000, 3001, ...; always pick the newest directory): `fvg_candidates.csv`, `fvg_trades.csv`, `fvg_sweep_results.csv`. Copy to `.cache/<run>/` to preserve (the tester truncates candidate/trade logs each run; live appends when `InpAppendLogs=true`; sweep appends). Locate the newest output with `ls -lat "$MT5"/Tester/Agent-*/MQL5/Files/fvg_candidates.csv | head`.
+- Terminal log should show `FVGNews: loaded <N> events source=CSV range=...` and `FVGEngine init: ... rule=v0.3.4`.
+- `[TesterInputs]` syntax: numeric/bool `Name=value||start||step||stop||N`; strings `Name=value`. Inputs omitted use EA defaults.
+
+### 6.4 Phase 2 inputs and logs
+
+- **New HTF input:** `InpHtfScope` default `HTF_SCOPE_AT_PRICE (3)` per RULES §4.1 v0.3.3; alternatives `0=all_valid`, `1=on_path`, `2=within_atr` with `InpHtfWithinAtrK` (default 10).
+- **DOL v0.3.4:** `dol_label` can be a weekly/monthly label (`CW_H`, `PW_L`, `CM_H`, `PM_L`, ...) or `FVG_<TF>_BEAR` / `FVG_<TF>_BULL` for an untaken valid opposing HTF FVG near edge; the same `dol_price`/`dol_room_r`/retracement logic applies.
+- **Cross-pair ordering:** candidate triggers are grouped by `ts_server` / `trigger_ny` and resolved earliest-first; `exec_reason=ACCOUNT_BUSY:<...>` on later triggers shows the earlier order occupying the slot; same-bar ties go through `LOST_RANKING`.
+- **News inputs:** `InpNewsSource` (`NEWS_AUTO` → CSV in tester, live calendar otherwise), `InpNewsCsvFile`, `InpNewsFailMode`, FOMC windows/flat time, NFP/CPI pre-window (`01:00–05:00 NY`), `InpNewsPreCloseMin`, `InpNewsPostDelayMin`, `InpPpiPreBlockMin`, `InpPostNewsM1Minutes`.
+- **Candidate log (`Log.mqh`):** key Phase 2 columns are `opposing_count`, `opposing_detail` (`TF:dir:bottom-top:ageN:distXp;...` for the blocking opposing FVGs), `news_state`, `news_events`, `score`, `exec_action`, `exec_reason`, `lot`, `ticket`, `spread_pips`, `day_losses`, `day_pnl_pct`, `day_stopped`, `rule_version`.
+- **Trade log (`TradeLog.mqh`):** events `PLACE_LIMIT`, `OPEN`, `BE`, `CLOSE`, `CANCEL_LIMIT`; columns include `entry_type`, `lot`, `price`, `sl`, `tp`, `entry_price`, `sl_pips`, `planned_sl_pips`, `risk_amount`, `risk_pct`, `r_multiple`, `pnl`, `exit_reason`, `score`, `news_state`, `news_events`, `daily_losses`, `daily_pnl_pct`, `day_win`, `day_stopped`, `notes`, `rule_version`.

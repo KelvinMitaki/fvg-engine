@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.2) |
+//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.4) |
 //+------------------------------------------------------------------+
 #ifndef FVG_CONFIG_MQH
 #define FVG_CONFIG_MQH
@@ -11,7 +11,11 @@ struct EaConfig
    // --- mode / logging
    bool               dryRun;
    bool               logCandidates;
+   bool               logTrades;
    string             logFile;
+   string             tradeLogFile;
+   string             sweepFile;
+   bool               appendLogs;
    long               magic;
    int                maxOpenPositions;
    // --- risk / daily limits
@@ -68,10 +72,13 @@ struct EaConfig
    int                newsPreCloseMin;     // 30
    int                newsPostDelayMin;    // 5
    int                ppiPreBlockMin;      // 60
+   int                postNewsM1Minutes;   // 60: M1 window after NFP/CPI/PPI release
    ENUM_NEWS_SOURCE   newsSource;
    string             newsCsvFile;
    ENUM_NEWS_FAIL     newsFailMode;
    // --- execution / misc
+   double             maxSpreadPips;       // 0 = no spread guard
+   int                maxSlippagePoints;
    bool               verbose;
   };
 
@@ -79,7 +86,11 @@ void InitConfig(EaConfig &c)
   {
    c.dryRun = true;
    c.logCandidates = true;
+   c.logTrades = true;
    c.logFile = "fvg_candidates.csv";
+   c.tradeLogFile = "fvg_trades.csv";
+   c.sweepFile = "fvg_sweep_results.csv";
+   c.appendLogs = true;
    c.magic = 26012501;
    c.maxOpenPositions = 1;
 
@@ -104,7 +115,7 @@ void InitConfig(EaConfig &c)
    c.wickPolicy = WICK_CLOSED_BARS;
 
    c.htfLookbackBars = 300;
-   c.htfScope = HTF_SCOPE_ALL_VALID;
+   c.htfScope = HTF_SCOPE_AT_PRICE;
    c.htfWithinAtrK = 10.0;
 
    c.dolMinRR = 3.0;
@@ -136,11 +147,16 @@ void InitConfig(EaConfig &c)
    c.newsPreCloseMin = 30;
    c.newsPostDelayMin = 5;
    c.ppiPreBlockMin = 60;
-   c.newsSource = NEWS_NONE;
+   c.postNewsM1Minutes = 60;
+   c.newsSource = NEWS_AUTO;
    c.newsCsvFile = "fvg_news.csv";
    c.newsFailMode = NEWS_FAIL_CLOSED;
 
+   c.maxSpreadPips = 0.0;
+   c.maxSlippagePoints = 20;
    c.verbose = false;
   }
+
+EaConfig g_cfg;
 
 #endif // FVG_CONFIG_MQH

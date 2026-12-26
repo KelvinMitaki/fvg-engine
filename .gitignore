@@ -7,6 +7,9 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+# Local backtest/tester output snapshots
+.cache/
+
 # Downloaded Discord screenshots (large binaries; kept locally only)
 screenshots/discord/
 screenshots/inbox/
