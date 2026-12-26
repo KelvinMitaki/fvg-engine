@@ -60,6 +60,11 @@ SWEEPS: dict[str, list[dict]] = {
         {"label": "loss3_cap20", "inputs": {"InpMaxLossesDay": 3, "InpMaxDailyLossPct": 2.0}},
         {"label": "loss4_cap15", "inputs": {"InpMaxLossesDay": 4, "InpMaxDailyLossPct": 1.5}},
     ],
+    # Opposing-FVG proximity sweep under within_atr scope (K=1..9 by default).
+    "k_atr": [
+        {"label": f"k{v:g}", "inputs": {"InpHtfScope": 2, "InpHtfWithinAtrK": float(v)}}
+        for v in range(1, 10)
+    ],
 }
 
 
@@ -250,6 +255,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sweeps", nargs="+", default=["x1", "x2", "x3"],
                     choices=sorted(SWEEPS.keys()))
+    ap.add_argument("--k-values", nargs="+", type=float, default=None,
+                    help="override k_atr grid, e.g. --k-values 0.5 1 1.5 2 ... 9")
     ap.add_argument("--base-ini", type=Path, default=BASE_INI)
     ap.add_argument("--from-date", default=None, help="override FromDate (YYYY.MM.DD)")
     ap.add_argument("--to-date", default=None, help="override ToDate (YYYY.MM.DD)")
@@ -259,6 +266,11 @@ def main() -> int:
         print(f"base INI not found: {args.base_ini}", file=sys.stderr)
         return 2
     base_text = args.base_ini.read_text(encoding="utf-8")
+    if args.k_values:
+        SWEEPS["k_atr"] = [
+            {"label": f"k{v:g}", "inputs": {"InpHtfScope": 2, "InpHtfWithinAtrK": v}}
+            for v in args.k_values
+        ]
     for sweep_name in args.sweeps:
         for spec in SWEEPS[sweep_name]:
             run_pass(spec["label"], spec["inputs"], sweep_name, base_text,
