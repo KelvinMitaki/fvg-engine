@@ -7,7 +7,7 @@
 #include "Utils.mqh"
 #include "NyTime.mqh"
 
-#define FVG_RULE_VERSION "v0.3.4"
+#define FVG_RULE_VERSION "v0.3.5"
 
 int g_logHandle = INVALID_HANDLE;
 

@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.4) |
+//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.5) |
 //+------------------------------------------------------------------+
 #ifndef FVG_CONFIG_MQH
 #define FVG_CONFIG_MQH
@@ -42,6 +42,8 @@ struct EaConfig
    int                htfLookbackBars;
    ENUM_HTF_SCOPE     htfScope;
    double             htfWithinAtrK;
+   bool               htfFvgAsDol;         // include untaken opposing HTF FVG as DOL candidate
+   bool               requireRetapAfterAsian; // ignore HTF FVG touch episodes starting in Asia
    // --- DOL
    double             dolMinRR;
    bool               dolHitCloseOnly;
@@ -117,6 +119,8 @@ void InitConfig(EaConfig &c)
    c.htfLookbackBars = 300;
    c.htfScope = HTF_SCOPE_AT_PRICE;
    c.htfWithinAtrK = 10.0;
+   c.htfFvgAsDol = false;
+   c.requireRetapAfterAsian = true;
 
    c.dolMinRR = 3.0;
    c.dolHitCloseOnly = false;

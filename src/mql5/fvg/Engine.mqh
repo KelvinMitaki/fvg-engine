@@ -181,16 +181,25 @@ bool FvgStillValid(const string sym, const ENUM_TIMEFRAMES tf, const int dir,
    return true;
   }
 
+// Asian session check for a server-time touch stamp (NY 17:00-00:59).
+bool IsAsianTouchServer(const datetime srv)
+{
+   int m = NyMinutesOfDay(ServerToNy(srv));
+   return (m >= 17 * 60 || m < 60);
+}
+
 // ------------------------------------------------------------------
 // DOL candidates: week/month highs & lows plus untaken valid opposing
-// HTF FVGs (v0.3.4). A valid bearish HTF FVG above price is a DOL
-// candidate at its near edge (bottom); a valid bullish HTF FVG below
-// price is a DOL candidate at its near edge (top). Zones already tapped
-// are excluded so the DOL is always the next untouched draw.
+// HTF FVGs (v0.3.4, toggle InpHtfFvgAsDol). A valid bearish HTF FVG
+// above price is a DOL candidate at its near edge (bottom); a valid
+// bullish HTF FVG below price is a DOL candidate at its near edge
+// (top). Zones already tapped are excluded so the DOL is always the
+// next untouched draw.
 // ------------------------------------------------------------------
 void AddFvgDolCandidate(const FvgZone &z, const ENUM_TIMEFRAMES tf,
                         const double refPrice, DolLevel &out[])
 {
+   if(!g_cfg.htfFvgAsDol) return;
    if(!z.validNow) return;
    if(z.touches > 0) return; // next draw must be untouched
    if(z.dir > 0)
@@ -920,7 +929,8 @@ void EvaluateSymbol(const string sym, SymState &st)
          st.preWinActive = false;
          st.lastStopoutTime = 0;
         }
-      else if(newTap > st.setupTapTime)
+      else if(newTap > st.setupTapTime &&
+              !(g_cfg.requireRetapAfterAsian && IsAsianTouchServer(newTap)))
         {
          st.setupTapTime = newTap;
          st.preWinActive = false;
@@ -949,6 +959,7 @@ void EvaluateSymbol(const string sym, SymState &st)
          int opp = (d > 0) ? oppLong : oppShort;
          if(opp > 0) continue;
          datetime tp = touched[i].tapTime;
+         if(g_cfg.requireRetapAfterAsian && IsAsianTouchServer(tp)) continue;
          if(tp < st.noArmBefore) continue;
          if(bestIdx < 0 || tp > bestTap)
            {

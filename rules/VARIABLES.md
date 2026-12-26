@@ -1,7 +1,7 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3.4` (2026-12-25)
-Companion to `rules/RULES.md` v0.3.4. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.5` (2026-12-26)
+Companion to `rules/RULES.md` v0.3.5. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
 Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
@@ -49,12 +49,13 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | C6 | `htf_fvg_min_age_bars` / `max_age_bars` | 0 / lookback | — | Optional setup age filter |
 | C7 | `htf_setup_multi_tap_arms` | true | false | Each re-touch arms again |
 | C8 | `htf_wickthrough_policy` | `closed_bars_only` | `wait_htf_close`, `wait_return_inside` | LTF trigger may fire while the HTF candle is still open and price is beyond the FVG low (default, trader decision); data picks the variant |
+| C9 | `require_retap_after_asian` | true (v0.3.5; `InpRequireRetapAfterAsian`) | false | HTF FVG touch episodes starting 17:00–00:59 NY do not arm; fresh retrade/reclaim from 01:00 NY onward required |
 
 ## D. DOL
 
 | ID | Parameter | Default | Sweep / alternatives | Hypothesis |
 |---|---|---|---|---|
-| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low; **untaken valid opposing HTF FVG near edge** (`FVG_<TF>_BEAR` bottom / `FVG_<TF>_BULL` top, v0.3.4) | weekly/monthly only (pre-v0.3.4 baseline); all untaken weekly/monthly extremes | Default adopted; valid opposing HTF FVGs near price become the next draw; daily highs/lows later with more context/data/backtesting |
+| D1 | `dol_candidate_set` | current+prev week high/low; current+prev month high/low (**weekly/monthly only**, v0.3.5) | `InpHtfFvgAsDol=true` (v0.3.4 research toggle, worse on 2025 H1); all untaken weekly/monthly extremes | Opposing HTF FVG DOL reverted after 142 trades / 15.9% win / −$12,766 vs WM 95 / 19.5% / −$6,216; daily highs/lows later with more context/data/backtesting |
 | D2 | `dol_min_rr` | 3.0 | 2.5, 3.0, 4.0 | Room check before entry |
 | D3 | `post_dol_classifier` | TBD | features: closes beyond, displacement/ADR, time beyond, no opposing close, counter-MSS absent | Open question (RULES §4.4) |
 | D4 | `post_dol_continuation_enabled` | true | false | Whether to allow post-purge setups at all |

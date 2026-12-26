@@ -1,7 +1,7 @@
 //+------------------------------------------------------------------+
 //|  FVG Engine — ADR & DOL candidates (RULES §3.8, §5, §7.2)        |
-//|  DOL = weekly / monthly highs & lows plus untaken valid opposing  |
-//|  HTF FVG near edges (v0.3.4; appended in Engine.mqh).            |
+//|  DOL = weekly / monthly highs & lows (v0.3.5 default; untaken     |
+//|  opposing HTF FVG near edges available via InpHtfFvgAsDol=true). |
 //|  Candidate set: current+prev week high/low, current+prev month   |
 //|  high/low. Bucketing uses D1 bars (server dates; verified later). |
 //+------------------------------------------------------------------+

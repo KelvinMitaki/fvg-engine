@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3.4-evidence` (2026-12-25) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.4`.
+Version: `v0.3.5-evidence` (2026-12-26) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.5`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3.4 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.5 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -68,6 +68,11 @@ The trader clarified the authoritative model after the screenshots were shared. 
 
 - A valid opposing HTF FVG that price is **close to but has not touched** does not block bias; it becomes the next draw on liquidity at its near edge (bearish bottom for longs; bullish top for shorts), alongside weekly/monthly highs/lows. If it is closer than 3R at the LTF trigger, wait for retracement per RULES §6.5; if price reaches it before entry, the setup is void (§4.3).
 - Cross-pair selection is chronological: earlier trigger takes the single account slot; an earlier-formed HTF FVG that was never traded into does not reserve the slot.
+
+### v0.3.5 clarification — remove opposing FVG DOL; Asian HTF touch retap
+
+- **Opposing HTF FVG as DOL removed** (reverted): v0.3.4 testing showed FVG-DOL trades underperformed weekly/monthly DOL; 2025 H1 isolated A/B: no-FVG-DOL PF 0.56 / −$13,958 vs baseline FVG-DOL PF 0.51 / −$18,801.
+- **Asian HTF touch rule added:** an HTF FVG touch episode starting in the Asian session (17:00–00:59 NY) does not arm a setup; price must leave and re-trade/reclaim the zone as a fresh touch episode at/after 01:00 NY. Both rule changes combined: PF 0.71 / −$8,832 / DD 19.8% on 2025 H1 (still negative; wider data pending).
 
 ### What the corpus is still used for
 

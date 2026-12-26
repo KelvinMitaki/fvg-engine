@@ -1,6 +1,6 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.3.4` (2026-12-25)
+Version: `v0.3.5` (2026-12-26)
 Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
 Companion documents:
@@ -40,7 +40,7 @@ Rule labels used throughout:
 | **HTF / LTF** | Higher timeframe / lower timeframe. |
 | **SL** | Stop loss. |
 | **TP** | Take profit. |
-| **DOL** | Draw on liquidity — weekly / monthly highs and lows, plus the near edge of untaken valid opposing HTF FVGs (v0.3.4; §3.8, §5). |
+| **DOL** | Draw on liquidity — weekly / monthly highs and lows only (v0.3.5; opposing HTF FVG DOL was v0.3.4 and reverted; §3.8, §5). |
 | **TF** | Timeframe. |
 | **Reclaimed FVG** | An FVG traded into multiple times (wicked through or not) that has never been invalidated (§3.3). |
 | **Purge** | Price went below a low or above a high. Reversal vs continuation is a separate question (§3.7). |
@@ -69,7 +69,7 @@ Rule labels used throughout:
 |---|---|
 | HTF bias + HTF FVG setup | **H4, H3, H2, H1** (weekly and daily are removed from HTF) |
 | Entry trigger | **M5** (primary), **M15** (fallback), **M1** (post-news only) |
-| DOL levels | weekly highs/lows, monthly highs/lows (D1 bars in NY calendar), and untaken valid opposing HTF FVG near edges (H4–H1) |
+| DOL levels | weekly highs/lows, monthly highs/lows (D1 bars in NY calendar) only (v0.3.5) |
 
 ### 2.2 Data hygiene
 
@@ -161,12 +161,9 @@ Order blocks serve **only** as the stop-loss anchor; no entry requires an OB.
 
 ### 3.8 DOL — DEF-DOL (RULE)
 
-- **DOL levels (v0.3.4):** weekly highs/lows and monthly highs/lows, **plus near edges of untaken valid opposing HTF FVGs on H4/H3/H2/H1**. Daily highs/lows remain excluded for now; they can be added later with more context, more data and backtesting (treat as a future extension variable, not a current rule).
-- **Candidate set (default adopted):** current-week high/low, previous-week high/low, current-month high/low, previous-month high/low, plus for each untaken valid opposing HTF FVG (formed within its own TF lookback, price not yet traded into it):
-  - bearish opposing FVG above price → **bottom (near edge)** is a long DOL candidate;
-  - bullish opposing FVG below price → **top (near edge)** is a short DOL candidate.
-  For a long, the lowest untaken candidate **above** current price is the DOL; for a short, the highest untaken candidate **below** current price is the DOL. The labels in logs are `FVG_<TF>_BEAR` / `FVG_<TF>_BULL`.
-- A valid opposing HTF FVG that is **close but not yet touched** does not block bias (§4.1); it becomes the next DOL candidate. If the room to it is < 3R at the LTF trigger, the normal retracement-wait rule (§6.5 case 1) applies, exactly as for weekly/monthly DOLs.
+- **DOL levels (v0.3.5):** weekly highs/lows and monthly highs/lows **only**. The v0.3.4 opposing-HTF-FVG DOL extension was tested on 2025 H1 and reverted (FVG-DOL trades: 142 trades, 15.9% win, −$12,766 vs weekly/monthly DOL 95 trades, 19.5% win, −$6,216). Daily highs/lows remain excluded for now; they can be added later with more context, more data and backtesting (treat as a future extension variable, not a current rule). The EA keeps `InpHtfFvgAsDol` (default `false`) as a research toggle only.
+- **Candidate set (default adopted):** current-week high/low, previous-week high/low, current-month high/low, previous-month high/low. For a long, the lowest untaken candidate **above** current price is the DOL; for a short, the highest untaken candidate **below** current price is the DOL.
+- A valid opposing HTF FVG that is **close but not yet touched** does not block bias (§4.1); it is not a DOL in the default rule.
 - **DOL reached (default adopted):** price trades at or beyond the level (touch). Close-beyond is an alternative (`dol_hit_mode = touch | close`).
 - DOL has three uses:
   1. **Room check:** the DOL must be at least `3R` away from the entry (precondition, §5.2).
@@ -190,7 +187,7 @@ Order blocks serve **only** as the stop-loss anchor; no entry requires an OB.
 - **`at_price` scope (v0.3.3, trader clarification):** a valid opposing FVG blocks **only while price is trading at it**. In the EA this is evaluated on the latest closed M5 bar: its range must overlap the opposing zone (`low ≤ zone_top && high ≥ zone_bottom`). If price is far from the zone, entries are allowed.
   - An opposing FVG must be valid and within its own timeframe's lookback window; each opposing FVG is judged against that TF's window (e.g. an H4 opposing FVG against 300 H4 bars, an H1 opposing FVG against 300 H1 bars).
   - A reclaimed opposing FVG that is still valid and at price still blocks.
-  - A valid opposing FVG that price has not reached yet does **not** block; if it is ahead of price it is a DOL candidate (§3.8, §5) and is used as the next draw.
+  - A valid opposing FVG that price has not reached yet does **not** block; under the v0.3.5 default it is not a DOL candidate either and is ignored for bias/room.
 - **Lookback:** `htf_lookback_bars` per HTF, working default **300 bars**, to be calibrated. Alternative scopes remain research/sweep variables:
   - `at_price` (default): valid opposing FVG overlapping the latest closed M5 bar range.
   - `all_valid`: any valid opposing FVG formed within N bars (broad baseline).
@@ -207,6 +204,7 @@ With bias valid in the trade direction:
 1. **Find a valid direction-aligned HTF FVG** on any of H4 / H3 / H2 / H1 (formed within lookback, not invalidated; a reclaimed FVG still qualifies).
 2. **Arm the setup when price trades into that HTF FVG** (for a bullish FVG: `low ≤ zone_top`).
    - Each re-touch of a still-valid HTF FVG can arm the setup again.
+   - **Asian touch rule (v0.3.5):** an HTF FVG touch episode that **starts during the Asian session (17:00–00:59 NY)** does not arm a setup. If price traded into the HTF FVG during Asia, it must leave and **re-trade/reclaim it as a fresh touch episode at or after 01:00 NY** before an entry may be considered. A touch episode still running from Asia into 01:00 without a fresh re-touch does not qualify. This aligns setup activation with SESS-1 (Asian session never traded; setups there ignored). The EA toggle is `InpRequireRetapAfterAsian` (default `true`).
 3. **Setup precedence:** if several valid aligned HTF FVGs are eligible, the **most recently tapped** one wins (exact tie: higher timeframe first, H4 → H1). The newest tap becomes the active setup; once a setup is active it stays active until invalidated (§4.3) or DOL is reached. A newer HTF FVG does not replace an active setup while the active setup remains valid.
 4. While armed, watch the entry timeframes for the LTF trigger (§6). An entry may occur only while the HTF setup is still valid (§4.3).
 
@@ -252,7 +250,7 @@ Daily/risk limits and session/news windows can also stop the day for the setup. 
 
 ## 5. DOL and liquidity
 
-- **DOL-1 (RULE).** DOL candidates are weekly highs/lows, monthly highs/lows, and the near edge of untaken valid opposing HTF FVGs (see DEF-DOL for the candidate set). Daily, equal, and session highs/lows are **not** DOL for now (daily may be revisited later with more context/data/backtesting).
+- **DOL-1 (RULE).** DOL candidates are weekly highs/lows and monthly highs/lows only (see DEF-DOL for the candidate set; opposing HTF FVG DOL reverted in v0.3.5). Daily, equal, and session highs/lows are **not** DOL for now (daily may be revisited later with more context/data/backtesting).
 - **DOL-2 (RULE).** A trade may be taken only if `(DOL_distance from entry) ≥ 3R`. If the DOL is closer than 3R at the trigger, wait for retracement (§6.5 case 1).
 - **DOL-3 (RULE).** If price reaches the DOL before an entry is taken, the HTF setup is invalid (§4.3). The DOL need not be the TP (TP is fixed 3R, §7.3).
 - **DOL-4 (RULE).** Post-DOL-purge continuation setups are allowed per §4.4 once the continuation test is quantified.
@@ -530,13 +528,13 @@ Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades)
 
 ---
 
-## 12. Status and open items (v0.3.4)
+## 12. Status and open items (v0.3.5)
 
 ### A. Rule decisions — resolved (trader answers + defaults adopted)
 
 No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, #9 explicitly; the other defaults were accepted on 2026-12-25.
 
-| # | Item | Resolution (v0.3.4) |
+| # | Item | Resolution (v0.3.5) |
 |---|---|---|
 | 1 | FVG precision | No colour filter; wick-based zone `high(c1)→low(c3)`; gaps excluded; no min size |
 | 2 | DOL anchors | Current + previous week/month highs/lows, plus near edge of untaken valid opposing HTF FVGs (v0.3.4); touch = reached. Daily highs/lows deferred to a future extension with more context/data/backtesting |
@@ -551,8 +549,9 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 | 11 | Pre-window sweep branch | Research A/B branch: `prewindow_handling = retracement_entry` (default) vs `wait_for_sweep` |
 | 12 | Opposing HTF FVG scope | Only a **valid** opposing FVG on H4/H3/H2/H1 that **price is currently trading at** blocks (latest closed M5 bar range overlaps the zone); distant or invalidated opposing FVGs do not block (v0.3.3) |
 | 13 | Multiple eligible HTF setups / newer HTF FVGs | Most recent HTF tap wins; active setup persists until invalidated/DOL; a later HTF FVG is usable once the prior setup is invalidated (v0.3.3 confirmation) |
-| 14 | Opposing HTF FVG as DOL | A valid **untaken** opposing HTF FVG (H4–H1) ahead of price is a DOL candidate at its near edge (bearish bottom for longs, bullish top for shorts). Near-but-untouched opposing FVGs do not block bias and become the draw; room check/retracement and setup invalidation apply exactly as for weekly/monthly DOLs (v0.3.4) |
+| 14 | Opposing HTF FVG as DOL | **Reverted in v0.3.5.** v0.3.4 experiment made it a DOL candidate; 2025 H1 A/B showed FVG DOL trades 142 / 15.9% win / −$12,766 vs weekly-monthly DOL 95 / 19.5% / −$6,216. Weekly/monthly highs/lows only again; `InpHtfFvgAsDol` stays as a false-default research toggle |
 | 15 | Cross-pair sequencing | Chronological trigger order across symbols: earlier trigger takes the single account slot first; a pair that formed an HTF FVG but was never traded into has no armed setup and does not reserve the slot; after the earlier trade closes, later pairs can enter on their own later triggers; same-bar ties use ENT-7 (v0.3.4) |
+| 16 | Asian HTF FVG touch / retap | An HTF FVG touch episode starting 17:00–00:59 NY does not arm a setup; price must retrade/reclaim it as a fresh touch episode at/after 01:00 NY (v0.3.5). A/B on 2025 H1: both the DOL revert + retap rule improved final PF from 0.51 to 0.71 and net from −$18.8k to −$8.8k (still negative; wider sample pending) |
 
 ### B. Quantifications to settle by backtest / data (no user answer needed unless you disagree with the proposed metric)
 
@@ -579,6 +578,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 
 ## 13. Change log
 
+- **v0.3.5 (2026-12-26):** trader-requested rule corrections after trade review — reverted opposing HTF FVG as a DOL candidate (weekly/monthly highs/lows only; `InpHtfFvgAsDol=false` research toggle retained); added Asian HTF FVG touch rule (touch episodes starting 17:00–00:59 NY do not arm; price must re-trade/reclaim from 01:00 NY onward; `InpRequireRetapAfterAsian=true`). Isolated and combined A/B on 2025 H1: baseline PF 0.51 / −$18,801; no-FVG-DOL PF 0.56 / −$13,958; retap-only PF 0.71 / −$12,376; both PF 0.71 / −$8,832 (DD 19.8%). Still no positive edge on this sample.
 - **v0.3.4 (2026-12-25, same day):** untaken valid opposing HTF FVGs (H4–H1, own-TF lookback) added to the DOL candidate set at their near edge (`FVG_<TF>_BEAR` bottom for longs, `FVG_<TF>_BULL` top for shorts); used as next draw with the same 3R room/retracement and setup-invalidation rules as weekly/monthly DOLs; cross-pair chronological sequencing clarified/documented (ENT-8).
 - **v0.3.3 (2026-12-25, same day):** trader clarifications — opposing HTF FVG blocks bias **only while price is trading at it and it remains valid** on its own timeframe; distant or invalidated opposing FVGs do not block; per-TF 300-bar lookback applies to the opposing FVG's timeframe; most-recent-tap precedence confirmed; active setup persists until invalidated; daily limits are 3 stop-outs / 1.5% (BE excluded, more than 3 entries allowed).
 - **v0.3.2 (2026-12-25, same day):** NFP/CPI pre-news entry window widened from London-only (02:00–05:00) to **01:00–05:00 NY (pre-London + London)** per trader decision; London lunch (05:00–07:00) and later remain excluded.
