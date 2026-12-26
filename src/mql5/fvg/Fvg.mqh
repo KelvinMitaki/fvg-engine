@@ -8,20 +8,15 @@
 #include "Utils.mqh"
 #include "Bars.mqh"
 
-// A new server day (00:00 server) starts here: session/rollover gap.
-bool IsServerDayStartBar(const datetime t)
-{
-   return ((long)t % 86400) == 0;
-}
-
-// Three-candle window straddles a session break / opening gap.
+// Three-candle window straddles a real session break / weekend/holiday gap.
+// Broker daily rollover (00:00 server / ~17:00 NY) is a normal contiguous bar
+// and must NOT be treated as a session gap (v0.3.8 fix).
 bool HasSessionGap(MqlRates &r[], const int i, const ENUM_TIMEFRAMES tf)
 {
    if(i < 2) return false;
    long period = PeriodSeconds(tf);
    if((long)r[i].time - (long)r[i - 1].time > period) return true;
    if((long)r[i - 1].time - (long)r[i - 2].time > period) return true;
-   if(IsServerDayStartBar(r[i].time) || IsServerDayStartBar(r[i - 1].time)) return true;
    return false;
 }
 

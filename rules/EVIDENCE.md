@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3.7-evidence` (2026-12-26) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.7`.
+Version: `v0.3.8-evidence` (2026-12-26) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.8`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3.7 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.8 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -85,6 +85,11 @@ The trader clarified the authoritative model after the screenshots were shared. 
 - After a DOL purge, an HTF FVG formed at or before the purge (including on the purge leg) is low-probability/stale and must not arm a continuation setup. Wait for a new HTF FVG to form on the leg lower (short) / higher (long) after the purge confirming continuation, then trade into that new FVG.
 - 2025-01-13 AUDUSD example: DOL low purged at `2025-01-12 23:30 NY`; H2 bearish FVG formed `2025-01-12 23:00 NY`; it is now rejected/stale (`POST_DOL_PURGE_STALE_FVG`), eliminating the three Jan 13 continuation shorts.
 - 2025 H1 validation: 149 opens / net −$5,139 / PF 0.791 / DD 15.8% (vs v0.3.6: 177 opens / −$6,359 / PF 0.789 / DD 17.4%).
+
+### v0.3.8 clarification — session-gap filter
+
+- The AUDUSD 2025-01-30 H4 bearish FVG (candles 09:00/13:00/17:00 NY; zone 0.62174–0.62242) is valid; it was wrongly discarded because the c3 bar starts at server 00:00 (NY 17:00), the broker's daily rollover, which `HasSessionGap()` treated as a session break.
+- Session-gap exclusion now applies only when consecutive bars have a time gap greater than the timeframe period (weekend/holiday/opening discontinuity), not to normal contiguous server-day rollover bars.
 
 ### What the corpus is still used for
 

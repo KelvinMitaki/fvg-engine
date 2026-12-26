@@ -1,6 +1,6 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.3.7` (2026-12-26)
+Version: `v0.3.8` (2026-12-26)
 Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
 Companion documents:
@@ -74,7 +74,7 @@ Rule labels used throughout:
 ### 2.2 Data hygiene
 
 - **Closed bars only.** A candle that is still forming cannot confirm an FVG, an invalidation, or an MSS. (Exception: while an HTF candle is still open and price is beyond a valid HTF FVG, the FVG is not yet invalidated and an LTF trigger may fire — `htf_wickthrough_policy`, §3.2.)
-- **Session gaps:** a price gap at a session/weekend open is **not** an FVG; 3-candle patterns that straddle a session break / opening gap are excluded (`fvg_exclude_session_gap = true`).
+- **Session gaps:** a real market break / weekend or holiday opening gap is **not** an FVG; 3-candle patterns where consecutive bars have a time gap greater than the bar period are excluded (`fvg_exclude_session_gap = true`). The broker's daily rollover bar (`00:00 server` ≈ `17:00 NY`) is a normal contiguous bar and is **not** treated as a session gap (v0.3.8 fix).
 - **Daily boundaries:** Pepperstone daily bars roll around 17:00 NY; screenshots were made on another platform (17:00 vs 18:00 and different H2/H3/H4 bar alignment). Expect formation-time differences; log both NY and server bar opens and reconcile later (OPEN, deferred).
 - **H2 / H3:** MQL5 exposes H2/H3 timeframes, but broker history/bar alignment must be verified on Pepperstone-Demo before relying on them; otherwise synthesize from M1 with the same server alignment.
 - **Week/month aggregation (NY):** week starts Monday 00:00 NY; month starts on the 1st 00:00 NY. DOL highs/lows are computed from the D1-bucketed / tick history over those windows.
@@ -93,7 +93,7 @@ For three consecutive closed candles on timeframe `T`, indexed `c1, c2, c3` (`c3
   - Zone: `zone_bottom = high(c3)`, `zone_top = low(c1)`.
 - **Confirmed at the close of `c3`.**
 - Rationale: three candles moving higher with `close(c3) > high(c1)` implies the middle candle left an unvisited region; the unvisited region exists exactly when `low(c3) > high(c1)`. (If `low(c3)` does not clear `high(c1)`, there is no gap, so no FVG.)
-- **Gaps are excluded.** A session/weekend opening gap is never treated as an FVG. 3-candle windows that cross a session break or an opening price discontinuity are rejected (`fvg_exclude_session_gap = true`).
+- **Gaps are excluded.** A session/weekend/holiday opening gap is never treated as an FVG. 3-candle windows with a bar-time discontinuity greater than the timeframe period are rejected (`fvg_exclude_session_gap = true`); a normal server-day rollover bar (00:00 server / ~17:00 NY) is contiguous and valid (v0.3.8).
 - **Precision parameters (P — defaults adopted):**
   - `fvg_require_same_colour` (default `false`): whether all three candles must close in the trend colour (`close > open` for bullish).
   - `fvg_zone_bounds` (default `wick`): `wick` = `high(c1) → low(c3)` as above; alternative `body` uses candle bodies.
@@ -537,13 +537,13 @@ Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades)
 
 ---
 
-## 12. Status and open items (v0.3.7)
+## 12. Status and open items (v0.3.8)
 
 ### A. Rule decisions — resolved (trader answers + defaults adopted)
 
 No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, #9 explicitly; the other defaults were accepted on 2026-12-25.
 
-| # | Item | Resolution (v0.3.7) |
+| # | Item | Resolution (v0.3.8) |
 |---|---|---|
 | 1 | FVG precision | No colour filter; wick-based zone `high(c1)→low(c3)`; gaps excluded; no min size |
 | 2 | DOL anchors | Current + previous week/month highs/lows, plus near edge of untaken valid opposing HTF FVGs (v0.3.4); touch = reached. Daily highs/lows deferred to a future extension with more context/data/backtesting |
@@ -563,6 +563,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 | 16 | Asian HTF FVG touch / retap | An HTF FVG touch episode starting 17:00–00:59 NY does not arm a setup; price must retrade/reclaim it as a fresh touch episode at/after 01:00 NY (v0.3.5). A/B on 2025 H1: both the DOL revert + retap rule improved final PF from 0.51 to 0.71 and net from −$18.8k to −$8.8k (still negative; wider sample pending) |
 | 17 | Pending-order bias cancellation & trigger DOL refresh | **Tested and rejected (v0.3.6).** With within_atr K=1 on 2025 H1: clean scope PF 0.79 / −$6,359 / 177 opens; cancel-pending-on-bias PF 0.66 / −$11,559 / 195 opens; trigger DOL state refresh PF 0.69 / −$10,270 / 190 opens. Both attempted fixes were reverted; the 2025-01-20 AUDUSD sandwich trade is already blocked at signal by within_atr scope (`BIAS_OPPOSING_FVG`, H2 bull dist 3.1p vs H2 ATR ~18p) |
 | 18 | Post-DOL-purge continuation | **Implemented v0.3.7.** After a DOL purge, pre-purge/purge-leg HTF FVGs cannot arm or remain active (`POST_DOL_PURGE_STALE_FVG`); only a fresh HTF FVG formed after the purge (on the leg lower for shorts / higher for longs) may set up. 2025 H1: 149 opens vs 177, net −$5,139 vs −$6,359, PF 0.79, DD 15.8% vs 17.4%; removes the 2025-01-13 AUDUSD H2 continuation shorts after the prior DOL low purge |
+| 19 | Session-gap FVG filter | **Fixed v0.3.8.** Broker day-rollover bar (00:00 server ≈ 17:00 NY) was falsely treated as a session gap, discarding valid FVGs such as the AUDUSD 2025-01-30 H4 bearish FVG (09:00/13:00/17:00 candles, zone 0.62174–0.62242). Now only bar-time gaps > TF period (weekend/holiday/open) are excluded |
 
 ### B. Quantifications to settle by backtest / data (no user answer needed unless you disagree with the proposed metric)
 
@@ -589,6 +590,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 
 ## 13. Change log
 
+- **v0.3.8 (2026-12-26):** session-gap filter corrected — removed the `IsServerDayStartBar` exclusion; only actual bar-time discontinuities (> TF period) exclude FVG patterns. Valid FVGs whose c2/c3 starts at server 00:00 / NY 17:00 are now included (e.g. AUDUSD 2025-01-30 H4 bearish FVG).
 - **v0.3.7 (2026-12-26):** post-DOL-purge continuation rule added — after a DOL purge, HTF FVGs formed at/before the purge are stale (`POST_DOL_PURGE_STALE_FVG`); require a fresh HTF FVG formed after the purge on the continuation leg (lower for shorts, higher for longs). 2025 H1: opens 177→149, net −$6,359→−$5,139, PF 0.791, DD 17.4%→15.8%. Toggle `InpPostDolPurgeRule=true`.
 - **v0.3.6 (2026-12-26):** opposing-FVG scope default changed from `at_price` to `within_atr` K=1.0 after the 2025-01-20 AUDUSD sandwich trade (price between bearish setup FVG and bullish opposing FVG) and scope A/B on 2025 H1: within_atr K=1 PF 0.79 / −$6,359 / DD 17.4% vs at_price 0.71 / −$8,594 / DD 19.8%; on_path 0.67 / −$8,319; within_atr K=2/3/5 0.65/0.59/0.54; all_valid PF 0.56 / −$5,570 / 67 trades. Pending-bias cancellation and trigger-time DOL state refresh were tested and rejected. New v0.3.6 candidate/trade review logs exported to `data/analysis/v6_review/`.
 - **v0.3.5 (2026-12-26):** trader-requested rule corrections after trade review — reverted opposing HTF FVG as a DOL candidate (weekly/monthly highs/lows only; `InpHtfFvgAsDol=false` research toggle retained); added Asian HTF FVG touch rule (touch episodes starting 17:00–00:59 NY do not arm; price must re-trade/reclaim from 01:00 NY onward; `InpRequireRetapAfterAsian=true`). Isolated and combined A/B on 2025 H1: baseline PF 0.51 / −$18,801; no-FVG-DOL PF 0.56 / −$13,958; retap-only PF 0.71 / −$12,376; both PF 0.71 / −$8,832 (DD 19.8%). Still no positive edge on this sample.

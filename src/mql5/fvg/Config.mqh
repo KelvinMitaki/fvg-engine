@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.7) |
+//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.8) |
 //+------------------------------------------------------------------+
 #ifndef FVG_CONFIG_MQH
 #define FVG_CONFIG_MQH

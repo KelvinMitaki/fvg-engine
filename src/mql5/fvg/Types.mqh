@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — shared types (v0.3.7 rulebook)                    |
+//|  FVG Engine — shared types (v0.3.8 rulebook)                    |
 //+------------------------------------------------------------------+
 #ifndef FVG_TYPES_MQH
 #define FVG_TYPES_MQH

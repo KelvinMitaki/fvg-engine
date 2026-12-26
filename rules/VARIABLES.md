@@ -1,7 +1,7 @@
 # FVG Engine — Parameter & Backtest Variable Registry
 
-Version: `v0.3.7` (2026-12-26)
-Companion to `rules/RULES.md` v0.3.7. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
+Version: `v0.3.8` (2026-12-26)
+Companion to `rules/RULES.md` v0.3.8. Every tunable in the EA lives here with a default, a sweep range and the hypothesis it tests. Rule IDs refer to `RULES.md`.
 
 Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = default is an informed guess, must be calibrated; **RESEARCH** = A/B variable for data to decide; **OPEN** = needs data.
 
@@ -18,7 +18,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | A5 | `session_end_inclusive` | false | true | Half-open windows |
 | A6 | `fomc_window` | 14:31–15:00 | — | Only after press conference |
 | A7 | `entry_price_ref` | `signal_bar_close` | `next_bar_open` | Rule-level vs execution detail |
-| A8 | `fvg_exclude_session_gap` | true | false | Gap ≠ FVG |
+| A8 | `fvg_exclude_session_gap` | true (only bar-time gaps > TF period; v0.3.8) | false | Gap ≠ FVG; normal server-day rollover (00:00 server / NY17:00) is not a gap |
 | A9 | `bar_timeframes` | bias H4/H3/H2/H1; entry M5/M15/M1; DOL weekly/monthly | — | Verify H2/H3 history + alignment on broker |
 
 ## B. FVG / MSS / OB definitions

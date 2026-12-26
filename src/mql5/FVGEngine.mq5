@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                    FVGEngine.mq5 |
-//|  FVG Engine — FX Expert Advisor (rulebook v0.3.7).              |
+//|  FVG Engine — FX Expert Advisor (rulebook v0.3.8).              |
 //|  Phase 2: news gating, daily limits, execution, trade logging,   |
 //|  OnTester sweep summary.                                         |
 //+------------------------------------------------------------------+
