@@ -98,7 +98,7 @@ Status legend: **FIXED** = rule constant (sweep only for research); **SEED** = d
 | G2 | `risk_basis` | equity at entry | balance, day-start equity | Default adopted |
 | G3 | `tp_rr` | 3.0 | 2.5, 3.0, 4.0 | User asked which RR is best |
 | G4 | `use_dol_as_tp_if_farther` | false | true | Research: TP at DOL if >3R |
-| G5 | `be_trigger_r` | 2.0 | 1.5, 2.0, 2.5, off | BE at 2R rule |
+| G5 | `be_trigger_r` | 2.0 | 1.5, 2.0, 2.5, off (`0` disables BE) | BE at 2R rule |
 | G6 | `be_offset_pips` | 0 | spread, 0.5, 1.0 | BE fill safety |
 | G7 | `be_eval` | tick | bar_close | 2R reach evaluation |
 | G8 | `max_losses_day` | 3 | 2, 3, 4 | User asked 2 vs 3 vs 4 |

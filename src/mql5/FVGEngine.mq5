@@ -221,7 +221,8 @@ void WriteSweepRow()
          "ts_utc,criterion,profit,profit_factor,equity_dd_rel_pct,recovery_factor,"
          "expected_payoff,trades,sl_adr_mult,dol_min_rr,tp_rr,be_trigger_r,"
          "risk_per_trade_pct,sl_tolerance_pips,post_news_m1_min,news_source,dry_run,"
-         "rule_version\n";
+         "adr_lookback_days,max_losses_day,max_daily_loss_pct,profit_trades,loss_trades,"
+         "days_stopped,days_won,rule_version\n";
       FileWriteString(h, hdr);
      }
    else
@@ -254,6 +255,13 @@ void WriteSweepRow()
    line += CsvField(g_cfg.postNewsM1Minutes) + ",";
    line += CsvField(NewsSourceName(g_newsSourceResolved)) + ",";
    line += CsvField(g_cfg.dryRun) + ",";
+   line += CsvField(g_cfg.adrLookbackDays) + ",";
+   line += CsvField(g_cfg.maxLossesDay) + ",";
+   line += CsvField(g_cfg.maxDailyLossPct) + ",";
+   line += CsvField((int)TesterStatistics(STAT_PROFIT_TRADES)) + ",";
+   line += CsvField((int)TesterStatistics(STAT_LOSS_TRADES)) + ",";
+   line += CsvField(g_statDaysStopped) + ",";
+   line += CsvField(g_statDaysWon) + ",";
    line += CsvField(FVG_RULE_VERSION) + "\n";
    FileWriteString(h, line);
    FileFlush(h);

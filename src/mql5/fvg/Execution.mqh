@@ -969,8 +969,9 @@ void ManageOpenPosition(const datetime nowSrv, const datetime nowNy)
       return;
      }
 
-   // 2) Breakeven at beTriggerR (RULES §7.4)
+   // 2) Breakeven at beTriggerR (RULES §7.4); <= 0 disables BE for sweeps.
    if(g_pos.beMoved) return;
+   if(g_cfg.beTriggerR <= 0.0) return;
    if(g_pos.riskDist <= 0.0) return;
    if(g_pos.tp <= 0.0) return;
    double pip = PipSize(sym);

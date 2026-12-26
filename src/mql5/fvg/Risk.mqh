@@ -26,6 +26,10 @@ struct DayState
 
 DayState g_day;
 
+// Run-level counters for the sweep summary (reset once per EA init).
+int g_statDaysStopped = 0;
+int g_statDaysWon = 0;
+
 void RiskResetDay(const datetime nowNy, const double equity)
   {
    g_day.dayKey = NyDayKey(nowNy);
@@ -134,6 +138,8 @@ void RiskRebuildFromHistory(const datetime nowNy, const double equity)
 
 void RiskInit(const datetime nowNy)
   {
+   g_statDaysStopped = 0;
+   g_statDaysWon = 0;
    g_day.dayKey = 0;
    RiskResetDay(nowNy, AccountInfoDouble(ACCOUNT_EQUITY));
    RiskRebuildFromHistory(nowNy, g_day.startEquity);
@@ -175,9 +181,13 @@ void RiskCheckStopAfterUpdate(const string context)
       g_day.stopReason = "LOSS_CAP";
      }
    if(g_day.stopped)
+     {
+      g_statDaysStopped++;
+      if(g_day.stopReason == "DAY_WON") g_statDaysWon++;
       PrintFormat("FVGRisk: STOP day %d (%s) after %s: losses=%d pnl=%.2f (%.2f%%)",
                   g_day.dayKey, g_day.stopReason, context, g_day.losses, g_day.realizedPnl,
                   g_day.startEquity > 0 ? g_day.realizedPnl / g_day.startEquity * 100.0 : 0.0);
+     }
   }
 
 // Update daily counters for a closed trade.

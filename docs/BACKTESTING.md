@@ -120,3 +120,13 @@ WINEPREFIX="$HOME/Library/Application Support/net.metaquotes.wine.metatrader5" W
 - **News inputs:** `InpNewsSource` (`NEWS_AUTO` → CSV in tester, live calendar otherwise), `InpNewsCsvFile`, `InpNewsFailMode`, FOMC windows/flat time, NFP/CPI pre-window (`01:00–05:00 NY`), `InpNewsPreCloseMin`, `InpNewsPostDelayMin`, `InpPpiPreBlockMin`, `InpPostNewsM1Minutes`.
 - **Candidate log (`Log.mqh`):** key Phase 2 columns are `opposing_count`, `opposing_detail` (`TF:dir:bottom-top:ageN:distXp;...` for the blocking opposing FVGs), `news_state`, `news_events`, `score`, `exec_action`, `exec_reason`, `lot`, `ticket`, `spread_pips`, `day_losses`, `day_pnl_pct`, `day_stopped`, `rule_version`.
 - **Trade log (`TradeLog.mqh`):** events `PLACE_LIMIT`, `OPEN`, `BE`, `CLOSE`, `CANCEL_LIMIT`; columns include `entry_type`, `lot`, `price`, `sl`, `tp`, `entry_price`, `sl_pips`, `planned_sl_pips`, `risk_amount`, `risk_pct`, `r_multiple`, `pnl`, `exit_reason`, `score`, `news_state`, `news_events`, `daily_losses`, `daily_pnl_pct`, `day_win`, `day_stopped`, `notes`, `rule_version`.
+- **Sweep row (`OnTester` / `WriteSweepRow`):** `criterion = profit / equity_dd_rel_pct`; includes `profit`, `profit_factor`, `equity_dd_rel_pct`, `recovery_factor`, `expected_payoff`, `trades`, `profit_trades`, `loss_trades`, `days_stopped`, `days_won`, plus the swept parameters (`sl_adr_mult`, `adr_lookback_days`, `dol_min_rr`, `tp_rr`, `be_trigger_r`, `max_losses_day`, `max_daily_loss_pct`, etc.). `InpBeTriggerR=0` disables breakeven for the BE on/off sweep.
+
+### 6.5 Sweep runner and offline analysis
+
+- `scripts/run_sweeps.py --sweeps x1 x2 x3 [--from-date YYYY.MM.DD --to-date YYYY.MM.DD]` runs the small one-factor-first grids from `rules/VARIABLES.md`:
+  - **X1:** `sl_adr_multiplier` (0.10/0.16/0.22/0.30) × default `adr_lookback_days=5`, plus `adr_lookback_days` 3/4 at 0.16.
+  - **X2:** `tp_rr` 2.5/3.0/4.0 × `be_trigger_r` 2.0/off (0.0).
+  - **X3:** `max_losses_day` 2/3/4 × `max_daily_loss_pct` 1.0/1.5/2.0 (small grid).
+  Each pass writes `.cache/sweeps/<sweep>/<label>/{summary.json,sweep.csv,trades.csv,tester.log}`; candidate logging is disabled for speed and identical configs are cached under `.cache/sweeps/cache/`.
+- `scripts/analyze_sweeps.py` reads those outputs and writes `.cache/sweeps/analysis_summary.csv`, `.cache/sweeps/analysis_by_symbol.csv`, and `.cache/sweeps/analysis_report.md` (pooled and per-symbol win rate / PF / expectancy / DD / days stopped).

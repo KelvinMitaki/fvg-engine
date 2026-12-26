@@ -10,6 +10,12 @@ data/*
 # Local backtest/tester output snapshots
 .cache/
 
+# MQL clangd / IDE generated files (machine-specific)
+.clangd
+compile_commands.json
+.mql-auto-forwards/
+.vscode/
+
 # Downloaded Discord screenshots (large binaries; kept locally only)
 screenshots/discord/
 screenshots/inbox/
