@@ -297,10 +297,14 @@ def build(logdir: Path, outdir: Path) -> int:
             b["sl"] += 1
         else:
             b["other"] += 1
+    try:
+        src_display = logdir.resolve().relative_to(ROOT)
+    except ValueError:
+        src_display = logdir
     md = [
-        "# v4 losing trades — chart review",
+        f"# {logdir.name} losing trades — chart review",
         "",
-        f"Source: `{logdir.relative_to(ROOT)}`",
+        f"Source: `{src_display}`",
         f"Actual losing closes (non-BE): **{len(losses)}**",
         f"All closes: **{len(rows_all)}** (TP {sum(1 for r in rows_all if r['result']=='TP')}, "
         f"SL {sum(1 for r in rows_all if r['result']=='SL')}, "
