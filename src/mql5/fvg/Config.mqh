@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.5) |
+//|  FVG Engine — runtime configuration (defaults = rulebook v0.3.6) |
 //+------------------------------------------------------------------+
 #ifndef FVG_CONFIG_MQH
 #define FVG_CONFIG_MQH
@@ -117,8 +117,8 @@ void InitConfig(EaConfig &c)
    c.wickPolicy = WICK_CLOSED_BARS;
 
    c.htfLookbackBars = 300;
-   c.htfScope = HTF_SCOPE_AT_PRICE;
-   c.htfWithinAtrK = 10.0;
+   c.htfScope = HTF_SCOPE_WITHIN_ATR;
+   c.htfWithinAtrK = 1.0;
    c.htfFvgAsDol = false;
    c.requireRetapAfterAsian = true;
 

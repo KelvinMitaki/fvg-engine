@@ -1,9 +1,9 @@
 # Evidence Synthesis — Discord Trade-Review Corpus
 
-Version: `v0.3.5-evidence` (2026-12-26) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.5`.
+Version: `v0.3.6-evidence` (2026-12-26) — corpus analysis from `v0.2`, reconciled against `rules/RULES.md` `v0.3.6`.
 Companion to `rules/RULES.md` and `rules/VARIABLES.md`. This document maps the rule claims seen in the 83-thread Discord corpus to their source threads (`tNNN`) and separates **observed**, **inferred**, and **superseded** items.
 
-> **Normative source:** `rules/RULES.md` v0.3.5 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
+> **Normative source:** `rules/RULES.md` v0.3.6 is the single source of truth. This file is a historical evidence map of the screenshot/review corpus. Where the corpus and RULES.md disagree, RULES.md wins.
 
 ---
 
@@ -73,6 +73,12 @@ The trader clarified the authoritative model after the screenshots were shared. 
 
 - **Opposing HTF FVG as DOL removed** (reverted): v0.3.4 testing showed FVG-DOL trades underperformed weekly/monthly DOL; 2025 H1 isolated A/B: no-FVG-DOL PF 0.56 / −$13,958 vs baseline FVG-DOL PF 0.51 / −$18,801.
 - **Asian HTF touch rule added:** an HTF FVG touch episode starting in the Asian session (17:00–00:59 NY) does not arm a setup; price must leave and re-trade/reclaim the zone as a fresh touch episode at/after 01:00 NY. Both rule changes combined: PF 0.71 / −$8,832 / DD 19.8% on 2025 H1 (still negative; wider data pending).
+
+### v0.3.6 clarification — opposing-FVG scope and pending-order fixes
+
+- **2025-01-20 AUDUSD sandwich trade:** short triggered with a bearish H2 setup FVG above (`0.62150–0.62204`) and a bullish H2 opposing FVG below (`0.61998–0.62041`); at_price did not block at the 01:00 trigger because price (`0.62072`) was 3.1 pips above the bullish zone. The pending sell limit survived the 01:05 touch of the opposing zone and filled at 01:54:40 into a loss. Investigation confirmed the bullish H2 FVG exists in the broker data exactly (formation candles 17:00/19:00/21:00 NY on 19 Jan; engine stamps formTime 21:00 NY).
+- **Scope A/B on 2025 H1 (pre-fix, v0.3.5 defaults):** within_atr K=1 PF 0.79 / −$6,359 / DD 17.4%; at_price PF 0.71 / −$8,594 / DD 19.8%; on_path_to_dol PF 0.67 / −$8,319; within_atr K=2/3/5 PF 0.65/0.59/0.54. Default changed to `within_atr` K=1.0.
+- **Attempted fixes rejected:** with within_atr K=1 on 2025 H1, clean scope was PF 0.79 / −$6,359 (177 opens); canceling pending limits on opposing bias gave PF 0.66 / −$11,559 (195 opens); trigger-time DOL state refresh gave PF 0.69 / −$10,270 (190 opens). Both reverted; the 2025-01-20 AUDUSD trade is already rejected at signal under within_atr (`BIAS_OPPOSING_FVG`).
 
 ### What the corpus is still used for
 

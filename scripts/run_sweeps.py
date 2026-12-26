@@ -170,8 +170,11 @@ def find_output(agent_root: Path, filename: str, started: float) -> Path | None:
 
 def run_pass(label: str, inputs: dict, sweep_name: str, base_text: str,
              from_date: str | None, to_date: str | None) -> None:
+    ex5 = MT5 / "MQL5/Experts/FVGEngine/FVGEngine.ex5"
+    code_stamp = ex5.stat().st_mtime if ex5.exists() else 0.0
     cache_key_src = json.dumps(
-        {"inputs": inputs, "from": from_date, "to": to_date}, sort_keys=True
+        {"inputs": inputs, "from": from_date, "to": to_date, "code_mtime": code_stamp},
+        sort_keys=True,
     )
     cache_key = hashlib.sha1(cache_key_src.encode()).hexdigest()[:12]
     cache_dir = OUT_ROOT / "cache" / cache_key

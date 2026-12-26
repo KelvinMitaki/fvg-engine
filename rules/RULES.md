@@ -1,6 +1,6 @@
 # FVG Engine — Master Rulebook
 
-Version: `v0.3.5` (2026-12-26)
+Version: `v0.3.6` (2026-12-26)
 Status: **FX normative rulebook**, built from the trader's authoritative clarifications (2026-12-25). Supersedes `v0.2-evidence`. The 83-thread Discord corpus is now supporting evidence and calibration data, not the source of rules.
 
 Companion documents:
@@ -181,20 +181,24 @@ Order blocks serve **only** as the stop-loss anchor; no entry requires an OB.
 
 ### 4.1 Bias — HTF-1 (RULE, lookback P/OPEN)
 
-- **Long bias** requires: **no valid opposing (bearish) FVG that price is currently trading at** on any of H4, H3, H2, H1 within the opposing-lookback window.
-- **Short bias** requires: **no valid opposing (bullish) FVG that price is currently trading at** on any of H4, H3, H2, H1 within the window.
+- **Long bias** requires: no valid opposing (bearish) FVG **blocking under the active opposing-FVG scope** on any of H4, H3, H2, H1 within the opposing-lookback window.
+- **Short bias** requires: no valid opposing (bullish) FVG **blocking under the active scope** on any of H4, H3, H2, H1 within the window.
 - **Validity** per DEF-INV: the opposing FVG must still be valid on its own timeframe (no same-TF close beyond the zone). An invalidated opposing FVG does not block.
-- **`at_price` scope (v0.3.3, trader clarification):** a valid opposing FVG blocks **only while price is trading at it**. In the EA this is evaluated on the latest closed M5 bar: its range must overlap the opposing zone (`low ≤ zone_top && high ≥ zone_bottom`). If price is far from the zone, entries are allowed.
-  - An opposing FVG must be valid and within its own timeframe's lookback window; each opposing FVG is judged against that TF's window (e.g. an H4 opposing FVG against 300 H4 bars, an H1 opposing FVG against 300 H1 bars).
-  - A reclaimed opposing FVG that is still valid and at price still blocks.
-  - A valid opposing FVG that price has not reached yet does **not** block; under the v0.3.5 default it is not a DOL candidate either and is ignored for bias/room.
-- **Lookback:** `htf_lookback_bars` per HTF, working default **300 bars**, to be calibrated. Alternative scopes remain research/sweep variables:
-  - `at_price` (default): valid opposing FVG overlapping the latest closed M5 bar range.
+- **`within_atr` scope (v0.3.6 default, `K = 1.0`):** a valid opposing FVG blocks when its zone is within `K × ATR(TF)` of current price (ATR = 14-bar average high-low of the opposing TF, as computed in `Engine.mqh`). At `K=1`, nearby opposing zones within roughly one TF bar-range block; distant zones do not. This replaced `at_price` as default after the 2025-01-20 AUDUSD sandwich trade and scope A/B on 2025 H1:
+  - `within_atr K=1`: PF 0.79 / −$6,359 / DD 17.4% (best)
+  - `at_price` (v0.3.5 default): PF 0.71 / −$8,594 / DD 19.8%
+  - `on_path_to_dol`: PF 0.67 / −$8,319 / DD 21.2%
+  - `within_atr K=2/3/5`: PF 0.65 / 0.59 / 0.54
+  - `all_valid`: tested as baseline; see sweep logs
+  - An opposing FVG must be valid and within its own timeframe's lookback window; each opposing FVG is judged against that TF's window (e.g. H4 opposing FVG against 300 H4 bars, H1 against 300 H1 bars).
+  - A reclaimed opposing FVG that is still valid and within the scope distance still blocks.
+  - An opposing FVG outside the scope distance does **not** block; under the v0.3.5+ default it is not a DOL candidate either and is ignored for bias/room.
+- **Lookback:** `htf_lookback_bars` per HTF, working default **300 bars**, to be calibrated. Scope alternatives remain research/sweep variables (`InpHtfScope` / `InpHtfWithinAtrK`):
+  - `within_atr` (**default**, `K=1.0`): valid opposing FVG within `K × ATR(TF)` of current price.
+  - `at_price` (v0.3.3–v0.3.5 default; research): valid opposing FVG overlapping the latest closed M5 bar range.
+  - `on_path_to_dol`: only opposing FVGs between current price and the intended monthly/weekly DOL.
   - `all_valid`: any valid opposing FVG formed within N bars (broad baseline).
-  - `on_path_to_dol`: only opposing FVGs between current price and the intended DOL/TP.
-  - `within_atr`: only opposing FVGs within `K × ATR(TF)` of current price.
   - optionally `untapped_only` vs including reclaimed zones.
-  The "right" scope is a data question: label every candidate entry with the count/age/distance/TF of opposing FVGs and test whether those features discriminate winners from losers.
 - Bias is evaluated at signal time on closed HTF bars; the blocking-opposing detail (TF, zone, age, distance) is recorded in the candidate log (`opposing_count`, `opposing_detail`).
 
 ### 4.2 Setup activation — HTF-2 (RULE)
@@ -313,7 +317,7 @@ We only wait for retracement in these two situations:
    Example: planned SL 8 pips; signal occurs 10 pips from SL → wait; 9 pips (within 1-pip tolerance) is allowed.
 
 - If both conditions apply, use the **stricter** limit price (further from SL for a long: the lower price).
-- **Retracement entry mechanics (P — default adopted):** pending limit order at the computed limit price; alternative = wait for a candle to close at/beyond the level before entry. Invalidation cancels: HTF FVG invalidated, DOL reached, window end, news blackout, daily limit. Optional timeout `retracement_expiry_bars` (default none).
+- **Retracement entry mechanics (P — default adopted):** pending limit order at the computed limit price; alternative = wait for a candle to close at/beyond the level before entry. Invalidation cancels: HTF FVG invalidated, DOL reached, window end, news blackout, daily limit. Optional timeout `retracement_expiry_bars` (default none). (v0.3.6 tested pending-bias cancellation and trigger-time DOL state refresh; both were rejected on 2025 H1 — see §12 row 17 — so the original mechanics remain.)
 - No other retracement triggers exist in v0.3.
 
 ### 6.6 Pre-window setups and the sweep-vs-retracement branch — ENT-5 (P / OPEN)
@@ -528,13 +532,13 @@ Append-only CSV files in `MQL5/Files`. Log **every candidate** (not only trades)
 
 ---
 
-## 12. Status and open items (v0.3.5)
+## 12. Status and open items (v0.3.6)
 
 ### A. Rule decisions — resolved (trader answers + defaults adopted)
 
 No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, #9 explicitly; the other defaults were accepted on 2026-12-25.
 
-| # | Item | Resolution (v0.3.5) |
+| # | Item | Resolution (v0.3.6) |
 |---|---|---|
 | 1 | FVG precision | No colour filter; wick-based zone `high(c1)→low(c3)`; gaps excluded; no min size |
 | 2 | DOL anchors | Current + previous week/month highs/lows, plus near edge of untaken valid opposing HTF FVGs (v0.3.4); touch = reached. Daily highs/lows deferred to a future extension with more context/data/backtesting |
@@ -547,15 +551,16 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 | 9 | NFP / CPI pre-news entries | **Only 01:00–05:00 NY** (pre-London 01:00–02:00 + London 02:00–05:00) pre-news; no London lunch (05:00–07:00), no NY pre-news entries. Exit at 1:3RR or T−30min; post-news from T+5min on M1. |
 | 10 | Concurrent positions | `max_open_positions = 1` account-wide |
 | 11 | Pre-window sweep branch | Research A/B branch: `prewindow_handling = retracement_entry` (default) vs `wait_for_sweep` |
-| 12 | Opposing HTF FVG scope | Only a **valid** opposing FVG on H4/H3/H2/H1 that **price is currently trading at** blocks (latest closed M5 bar range overlaps the zone); distant or invalidated opposing FVGs do not block (v0.3.3) |
+| 12 | Opposing HTF FVG scope | **v0.3.6 default: `within_atr`, K=1.0** — valid opposing FVG blocks when within 1×ATR(TF) of current price. `at_price` (v0.3.3–v0.3.5) retained as research; `on_path_to_dol`, `within_atr`, `all_valid` sweepable. Scope A/B on 2025 H1: within_atr K=1 PF 0.79 / −$6,359 vs at_price 0.71 / −$8,594 (both pre-v0.3.6 fixes) |
 | 13 | Multiple eligible HTF setups / newer HTF FVGs | Most recent HTF tap wins; active setup persists until invalidated/DOL; a later HTF FVG is usable once the prior setup is invalidated (v0.3.3 confirmation) |
 | 14 | Opposing HTF FVG as DOL | **Reverted in v0.3.5.** v0.3.4 experiment made it a DOL candidate; 2025 H1 A/B showed FVG DOL trades 142 / 15.9% win / −$12,766 vs weekly-monthly DOL 95 / 19.5% / −$6,216. Weekly/monthly highs/lows only again; `InpHtfFvgAsDol` stays as a false-default research toggle |
 | 15 | Cross-pair sequencing | Chronological trigger order across symbols: earlier trigger takes the single account slot first; a pair that formed an HTF FVG but was never traded into has no armed setup and does not reserve the slot; after the earlier trade closes, later pairs can enter on their own later triggers; same-bar ties use ENT-7 (v0.3.4) |
 | 16 | Asian HTF FVG touch / retap | An HTF FVG touch episode starting 17:00–00:59 NY does not arm a setup; price must retrade/reclaim it as a fresh touch episode at/after 01:00 NY (v0.3.5). A/B on 2025 H1: both the DOL revert + retap rule improved final PF from 0.51 to 0.71 and net from −$18.8k to −$8.8k (still negative; wider sample pending) |
+| 17 | Pending-order bias cancellation & trigger DOL refresh | **Tested and rejected (v0.3.6).** With within_atr K=1 on 2025 H1: clean scope PF 0.79 / −$6,359 / 177 opens; cancel-pending-on-bias PF 0.66 / −$11,559 / 195 opens; trigger DOL state refresh PF 0.69 / −$10,270 / 190 opens. Both attempted fixes were reverted; the 2025-01-20 AUDUSD sandwich trade is already blocked at signal by within_atr scope (`BIAS_OPPOSING_FVG`, H2 bull dist 3.1p vs H2 ATR ~18p) |
 
 ### B. Quantifications to settle by backtest / data (no user answer needed unless you disagree with the proposed metric)
 
-- **HTF opposing-FVG lookback framework:** default 300 HTF bars (per TF) and scope `at_price` (v0.3.3: only valid opposing FVGs price is trading at block); test 100 / 200 / 300 / 500 and alternatives `all_valid` / `on_path_to_dol` / `within_atr`; label features per candidate.
+- **HTF opposing-FVG lookback framework:** default 300 HTF bars (per TF) and scope `within_atr` K=1.0 (v0.3.6); test 100 / 200 / 300 / 500 and K / scope alternatives (`at_price`, `on_path_to_dol`, `all_valid`); label features per candidate.
 - **ADR → planned SL:** `sl_adr_multiplier` per pair (seed 0.16 from EURUSD 8/50) and N = 3/4/5 days.
 - **"Noisy M5" → M15 escalation:** efficiency ratio / whipsaw-count thresholds; post-news M1→M5 revert threshold/time.
 - **Post-DOL-purge continuation classification:** feature set and thresholds (§4.4).
@@ -578,6 +583,7 @@ No blocking rule questions remain. The trader answered #2 (partly), #4, #6, #8, 
 
 ## 13. Change log
 
+- **v0.3.6 (2026-12-26):** opposing-FVG scope default changed from `at_price` to `within_atr` K=1.0 after the 2025-01-20 AUDUSD sandwich trade (price between bearish setup FVG and bullish opposing FVG) and scope A/B on 2025 H1: within_atr K=1 PF 0.79 / −$6,359 / DD 17.4% vs at_price 0.71 / −$8,594 / DD 19.8%; on_path 0.67 / −$8,319; within_atr K=2/3/5 0.65/0.59/0.54; all_valid PF 0.56 / −$5,570 / 67 trades. Pending-bias cancellation and trigger-time DOL state refresh were tested and rejected. New v0.3.6 candidate/trade review logs exported to `data/analysis/v6_review/`.
 - **v0.3.5 (2026-12-26):** trader-requested rule corrections after trade review — reverted opposing HTF FVG as a DOL candidate (weekly/monthly highs/lows only; `InpHtfFvgAsDol=false` research toggle retained); added Asian HTF FVG touch rule (touch episodes starting 17:00–00:59 NY do not arm; price must re-trade/reclaim from 01:00 NY onward; `InpRequireRetapAfterAsian=true`). Isolated and combined A/B on 2025 H1: baseline PF 0.51 / −$18,801; no-FVG-DOL PF 0.56 / −$13,958; retap-only PF 0.71 / −$12,376; both PF 0.71 / −$8,832 (DD 19.8%). Still no positive edge on this sample.
 - **v0.3.4 (2026-12-25, same day):** untaken valid opposing HTF FVGs (H4–H1, own-TF lookback) added to the DOL candidate set at their near edge (`FVG_<TF>_BEAR` bottom for longs, `FVG_<TF>_BULL` top for shorts); used as next draw with the same 3R room/retracement and setup-invalidation rules as weekly/monthly DOLs; cross-pair chronological sequencing clarified/documented (ENT-8).
 - **v0.3.3 (2026-12-25, same day):** trader clarifications — opposing HTF FVG blocks bias **only while price is trading at it and it remains valid** on its own timeframe; distant or invalidated opposing FVGs do not block; per-TF 300-bar lookback applies to the opposing FVG's timeframe; most-recent-tap precedence confirmed; active setup persists until invalidated; daily limits are 3 stop-outs / 1.5% (BE excluded, more than 3 entries allowed).

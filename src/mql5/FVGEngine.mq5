@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //|                                                    FVGEngine.mq5 |
-//|  FVG Engine — FX Expert Advisor (rulebook v0.3.5).              |
+//|  FVG Engine — FX Expert Advisor (rulebook v0.3.6).              |
 //|  Phase 2: news gating, daily limits, execution, trade logging,   |
 //|  OnTester sweep summary.                                         |
 //+------------------------------------------------------------------+
@@ -42,8 +42,8 @@ input int      InpServerStdOffsetMin     = 120;
 input bool     InpServerEuDst            = true;
 input group "HTF / definitions"
 input int      InpHtfLookbackBars        = 300;
-input ENUM_HTF_SCOPE InpHtfScope         = HTF_SCOPE_AT_PRICE;
-input double   InpHtfWithinAtrK          = 10.0;
+input ENUM_HTF_SCOPE InpHtfScope         = HTF_SCOPE_WITHIN_ATR;
+input double   InpHtfWithinAtrK          = 1.0;
 input bool     InpHtfFvgAsDol            = false;
 input bool     InpRequireRetapAfterAsian = true;
 input ENUM_WICK_POLICY InpHtfWickPolicy  = WICK_CLOSED_BARS;
