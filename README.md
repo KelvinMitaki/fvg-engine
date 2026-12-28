@@ -2,7 +2,7 @@
 
 Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert Advisor, developed and forward-tested locally on macOS against broker demo accounts.
 
-**Status:** Phase 2 FX EA implemented (rulebook `v0.3.7`): HTF FVG/MSS/OB/DOL state machine, `within_atr` K=1 opposing-FVG bias, Asian HTF retap rule, post-DOL-purge continuation rule, weekly/monthly DOL only, news gating (FOMC/NFP/CPI/PPI), daily limits, execution (market/limit, BE 2R, TP 3R), candidate/trade/sweep CSV logs, headless calendar exporter and X1–X3 sweep tooling. First profile: **FX (M5 confirmation)**; current work is wider-sample validation and further rule review. Indices (M1 MSS), metals and oil follow after FX is nailed down.
+**Status:** Phase 2 FX EA implemented (rulebook `v0.3.8`): HTF FVG/MSS/OB/DOL state machine, `within_atr` K=1 opposing-FVG bias, Asian HTF retap rule, post-DOL-purge continuation rule, corrected session-gap filter, weekly/monthly DOL only, news gating (FOMC/NFP/CPI/PPI), daily limits, execution (market/limit, BE 2R, TP 3R), candidate/trade/sweep CSV logs, headless calendar exporter and X1–X3 sweep tooling. First profile: **FX (M5 confirmation)**; current work is wider-sample validation and further rule review. Indices (M1 MSS), metals and oil follow after FX is nailed down.
 
 ## Decisions so far
 
@@ -17,16 +17,21 @@ Systematic implementation of the FVG strategy in MetaTrader 5 via an MQL5 Expert
 
 ## Layout
 
-- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3.7`).
+- `rules/RULES.md` — master rulebook, single source of truth (FX normative `v0.3.8`).
 - `rules/VARIABLES.md` — parameter registry: defaults, sweep ranges, hypothesis-per-variable and experiment matrix.
 - `rules/EVIDENCE.md` — evidence synthesis from the 83-thread Discord review corpus + v0.2 → v0.3 reconciliation (superseded screenshot-derived assumptions).
 - `docs/HANDOFF.md` — summary of decisions and context so far.
 - `docs/BACKTESTING.md` — how MQL5 Strategy Tester + Python offline analysis split the parameter-discovery work.
+- `docs/STRATEGY_RESEARCH.md` — strategy research programme: pipeline stages, data splits, hypothesis canvas and promotion gates.
 - `docs/broker-demo-checklist.md` — broker/demo evaluation checklist.
 - `docs/mt5-mac-setup.md` — local MT5 install notes for macOS.
-- `src/mql5/` — Expert Advisor source (`FVGEngine.mq5`, `FVGCalendarExport.mq5`, shared `fvg/*.mqh` modules).
+- `research/` — strategy research registry, hypothesis specs and study notes (`research/registry.csv`, `research/specs/`, `research/studies/`).
+- `src/mql5/` — Expert Advisor source (`FVGEngine.mq5`, `FVGCalendarExport.mq5`, `ResearchBarExport.mq5`, shared `fvg/*.mqh` modules).
 - `scripts/compile_mql5.sh` — compile an MQL5 source into the installed MT5 tree.
 - `scripts/run_sweeps.py` / `scripts/analyze_sweeps.py` — headless X1–X3 Strategy Tester sweeps and offline analysis.
+- `scripts/export_research_data.py` — headless bar/calendar export for offline strategy research.
+- `scripts/research/` — stdlib-only research screens (`common.py`, `study_tsmom.py`, `study_orb.py`, `study_post_news.py`).
+- `scripts/analyze_trade_log.py` — strategy-agnostic trade-log analysis (shared `event=CLOSE` schema).
 - `scripts/discord_export.py` — Discord bot exporter (threads + screenshots).
 - `scripts/ocr_vision.swift`, `ocr_all.py`, `ocr_to_notes.py`, `ocr_digest.py` — local macOS Vision OCR pipeline for teal callouts.
 - `data/` — logs/analysis outputs (ignored by git).
