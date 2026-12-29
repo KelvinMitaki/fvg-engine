@@ -407,26 +407,50 @@ function contribChips(contrib){
 }
 
 //--- app state -------------------------------------------------------------
+function uiGet(key){
+  try{ const v = localStorage.getItem(key); if(v!==null) return v; }catch(e){}
+  try{ return sessionStorage.getItem(key); }catch(e){ return null; }
+}
+function uiSet(key, val){
+  try{ localStorage.setItem(key, val); }catch(e){}
+  try{ sessionStorage.setItem(key, val); }catch(e){}
+}
+function loadOpenDetails(){
+  try{
+    const raw = uiGet("storm_open_details_v1");
+    if(!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr.filter(x=>typeof x === "string") : []);
+  }catch(e){ return new Set(); }
+}
+function saveOpenDetails(){
+  uiSet("storm_open_details_v1", JSON.stringify(Array.from(OPEN_DETAILS)));
+}
+
 let STATE = window.__STATE__ || {};
-let SELECTED = localStorage.getItem("storm_selected") || null;
-let ACTIVE_TAB = "prep";
-let LEVEL_FILTER = "all";
-let SHOW_ALL_SWINGS = false;
+let SELECTED = uiGet("storm_selected") || null;
+let ACTIVE_TAB = ["prep","levels","breaks"].includes(uiGet("storm_active_tab")) ? uiGet("storm_active_tab") : "prep";
+let LEVEL_FILTER = ["all","untouched","broke","stacked"].includes(uiGet("storm_level_filter")) ? uiGet("storm_level_filter") : "all";
+let SHOW_ALL_SWINGS = uiGet("storm_show_all_swings") === "1";
 let SELECTED_LEVEL_ID = null;
 let CALC = {side:"long", entry:null, mult:null, risk:null};
-const OPEN_DETAILS = new Set();
+const OPEN_DETAILS = loadOpenDetails();
 let isHttp = location.protocol === "http:" || location.protocol === "https:";
 
 function isDetailOpen(id){ return OPEN_DETAILS.has(id); }
 function toggleDetail(id, open){
   if(open) OPEN_DETAILS.add(id); else OPEN_DETAILS.delete(id);
+  saveOpenDetails();
 }
 function setSelected(sym){
   if(SELECTED === sym) return;
   SELECTED = sym; SELECTED_LEVEL_ID = null;
   ACTIVE_TAB = "prep"; LEVEL_FILTER = "all"; SHOW_ALL_SWINGS = false;
+  uiSet("storm_selected", sym);
+  uiSet("storm_active_tab", ACTIVE_TAB);
+  uiSet("storm_level_filter", LEVEL_FILTER);
+  uiSet("storm_show_all_swings", "0");
   CALC = {side:"long", entry:null, mult:CALC.mult, risk:CALC.risk};
-  try{ localStorage.setItem("storm_selected", sym); }catch(e){}
   if(location.protocol !== "file:"){
     history.replaceState(null, "", "#"+encodeURIComponent(sym));
   }
@@ -442,14 +466,17 @@ function selectedSymbol(){
 }
 function setTab(tab){
   ACTIVE_TAB = tab;
+  uiSet("storm_active_tab", tab);
   renderDetail();
 }
 function setLevelFilter(f){
   LEVEL_FILTER = f;
+  uiSet("storm_level_filter", f);
   renderDetail();
 }
 function toggleSwings(){
   SHOW_ALL_SWINGS = !SHOW_ALL_SWINGS;
+  uiSet("storm_show_all_swings", SHOW_ALL_SWINGS ? "1" : "0");
   renderDetail();
 }
 function selectLevel(id){
@@ -1079,10 +1106,11 @@ function renderDetail(){
   const sym = selectedSymbol();
   const el = $("#detail");
   if(!sym){ el.innerHTML = `<div class="panel muted">No assets configured or feed not ready.</div>`; return; }
-  // remember open/closed accordions across refreshes/tab switches
+  // remember open/closed accordions across refreshes/reloads/tab switches
   el.querySelectorAll("details[id]").forEach(d=>{
     if(d.open) OPEN_DETAILS.add(d.id); else OPEN_DETAILS.delete(d.id);
   });
+  saveOpenDetails();
   const q = sym.quote || {}, mr = sym.mr5b || {}, spec = sym.spec || {}, clk = sym.clock || {};
   const tabs = [
     ["prep","Trade Prep", null],
@@ -1142,8 +1170,23 @@ async function poll(){
   }catch(e){ /* keep previous state */ }
 }
 
+function saveScroll(){
+  uiSet("storm_scroll_y", String(Math.max(0, Math.round(window.scrollY || 0))));
+}
+let lastScrollSave = 0;
+window.addEventListener("scroll", ()=>{
+  const now = Date.now();
+  if(now - lastScrollSave > 400){ lastScrollSave = now; saveScroll(); }
+}, {passive:true});
+window.addEventListener("beforeunload", saveScroll);
+window.addEventListener("pagehide", saveScroll);
+
 window.addEventListener("DOMContentLoaded", ()=>{
   render();
+  if(!isHttp){
+    const y = Number(uiGet("storm_scroll_y") || 0);
+    if(y > 0){ requestAnimationFrame(()=>window.scrollTo(0, y)); }
+  }
   document.addEventListener("change", (e)=>{
     if(["calc-side","calc-entry","calc-mult","calc-risk"].includes(e.target?.id)) updateCalc();
   });
