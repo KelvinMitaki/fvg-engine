@@ -1,0 +1,201 @@
+{
+  "feed_subdir": "StormRadar",
+  "server_tz": "Europe/Athens",
+  "ny_tz": "America/New_York",
+  "state_dir": "live/state",
+  "models_dir": "live/models",
+  "refresh_sec": 5,
+  "dashboard_refresh_sec": 5,
+  "feed_stale_warn_sec": 15,
+  "feed_stale_crit_sec": 60,
+  "quote_stale_warn_sec": 120,
+  "quote_stale_crit_sec": 600,
+  "bar_stale_warn_sec": 600,
+  "news_stale_warn_min": 45,
+  "notify": false,
+  "notify_cooldown_sec": 300,
+  "risk_usd": 100.0,
+  "sl_expected_range_mult": 1.0,
+  "tp_r_multiples": [1.0, 2.0],
+  "range_warn_spread_multiple": 3.0,
+  "mood_quantiles": [0.33, 0.75],
+  "mr5b": {
+    "wavelet_levels": 10,
+    "wavelet_window": 96,
+    "stride": 8,
+    "min_rows": 250,
+    "history_start": "2024-01-01",
+    "refresh_hours": 24,
+    "recent_panel_intervals": 7600,
+    "recent_feature_intervals": 6500
+  },
+  "levels": {
+    "recent_days": 60,
+    "min_session_bars": 30,
+    "min_day_bars": 200,
+    "min_week_bars": 500,
+    "min_month_bars": 1000,
+    "swing_lookback": 2,
+    "swing_keep_each": 6,
+    "swing_max_age_hours": 120,
+    "swing_active_days": 5,
+    "confluence_atr_frac": 0.25,
+    "exhaustion_travel_r60": 0.75,
+    "exhaustion_strong_r60": 1.25
+  },
+  "own_history": {
+    "ridge": 0.02,
+    "min_events": 300,
+    "min_train_events": 150,
+    "val_fraction": 0.3,
+    "refresh_hours": 24,
+    "min_panel_index": 7352
+  },
+  "ce2": {
+    "model_name": "CE2_M1_ce1_all8e",
+    "hmm_artifact": "live/models/ce2_hmm.json",
+    "frozen_models": "research/pv/PV1B_FROZEN_MODELS.json",
+    "risk_label_band": 0.15
+  },
+  "news": {
+    "high_importance_min": 3,
+    "upcoming_list": 8,
+    "lookahead_hours": 48
+  },
+  "usd_strength": {
+    "horizons_min": [15, 60, 240, 1440],
+    "neutral_bps": 0.5
+  },
+  "rth": {
+    "index_start_min": 570,
+    "index_end_min": 960
+  },
+  "rollover": {
+    "fx_start_min": 1020,
+    "fx_end_min": 1140,
+    "default_start_min": 1020,
+    "default_end_min": 1080
+  },
+  "symbols": [
+    {
+      "logical": "EURUSD",
+      "class": "fx",
+      "broker": "EURUSD",
+      "aliases": ["EURUSD"],
+      "currencies": ["EUR", "USD"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "GBPUSD",
+      "class": "fx",
+      "broker": "GBPUSD",
+      "aliases": ["GBPUSD"],
+      "currencies": ["GBP", "USD"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "USDJPY",
+      "class": "fx",
+      "broker": "USDJPY",
+      "aliases": ["USDJPY"],
+      "currencies": ["USD", "JPY"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "USDCAD",
+      "class": "fx",
+      "broker": "USDCAD",
+      "aliases": ["USDCAD"],
+      "currencies": ["USD", "CAD"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "USDCHF",
+      "class": "fx",
+      "broker": "USDCHF",
+      "aliases": ["USDCHF"],
+      "currencies": ["USD", "CHF"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "AUDUSD",
+      "class": "fx",
+      "broker": "AUDUSD",
+      "aliases": ["AUDUSD"],
+      "currencies": ["AUD", "USD"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "NZDUSD",
+      "class": "fx",
+      "broker": "NZDUSD",
+      "aliases": ["NZDUSD"],
+      "currencies": ["NZD", "USD"],
+      "reversal_provenance": "fx_ce2"
+    },
+    {
+      "logical": "US30",
+      "class": "index",
+      "broker": "US30",
+      "aliases": ["US30", "US30.cash", "DOW30", "DJ30"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "US100",
+      "class": "index",
+      "broker": "NAS100",
+      "aliases": ["NAS100", "NAS100.cash", "USTEC", "NDX100", "US100"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "US500",
+      "class": "index",
+      "broker": "US500",
+      "aliases": ["US500", "US500.cash", "SPX500", "SP500"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "US2000",
+      "class": "index",
+      "broker": "US2000",
+      "aliases": ["US2000", "US2000.cash", "RUT2000", "RUSSELL2000"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "USOIL",
+      "class": "oil",
+      "broker": "SpotCrude",
+      "aliases": ["SpotCrude", "Crude-F", "USOIL", "WTIUSD", "XTIUSD"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "GOLD",
+      "class": "metal",
+      "broker": "XAUUSD",
+      "aliases": ["XAUUSD", "GOLD"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "SILVER",
+      "class": "metal",
+      "broker": "XAGUSD",
+      "aliases": ["XAGUSD", "SILVER"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    },
+    {
+      "logical": "PLATINUM",
+      "class": "metal",
+      "broker": "XPTUSD",
+      "aliases": ["XPTUSD", "PLATINUM"],
+      "currencies": ["USD"],
+      "reversal_provenance": "own_history"
+    }
+  ]
+}

@@ -10,6 +10,9 @@ data/*
 # Local backtest/tester output snapshots
 .cache/
 
+# Live tool generated state/caches/models (kept locally only)
+live/state/
+
 # MQL clangd / IDE generated files (machine-specific)
 .clangd
 compile_commands.json
