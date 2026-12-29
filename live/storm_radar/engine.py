@@ -74,6 +74,19 @@ class StormRadarEngine:
         self.frozen_ce2 = load_frozen_ce2(
             _resolve_path(self.cfg, ce2_cfg.get("frozen_models", "research/pv/PV1B_FROZEN_MODELS.json")),
             str(ce2_cfg.get("model_name", "CE2_M1_ce1_all8e")))
+        self.ce2_calibration = None
+        cal_path = _resolve_path(
+            self.cfg, ce2_cfg.get("calibration_artifact", "live/models/ce2_calibration.json"))
+        if cal_path.exists():
+            try:
+                cal_obj = json.loads(cal_path.read_text(encoding="utf-8"))
+                if isinstance(cal_obj, dict) and cal_obj.get("method") == "platt":
+                    self.ce2_calibration = cal_obj
+                    if self.frozen_ce2 is not None:
+                        self.frozen_ce2 = dict(self.frozen_ce2)
+                        self.frozen_ce2["calibration"] = cal_obj
+            except Exception:
+                self.ce2_calibration = None
         self.hmm_artifact = load_hmm_artifact(
             _resolve_path(self.cfg, ce2_cfg.get("hmm_artifact", "live/models/ce2_hmm.json")))
         self.auto_calibrate = auto_calibrate
@@ -596,14 +609,16 @@ class StormRadarEngine:
                          else "Own-history MT5 M1 calibration"),
             "reversal_detail": (self.frozen_ce2.get("provenance", "frozen PV-1b")
                                 if sym.reversal_provenance == "fx_ce2" and self.frozen_ce2
-                                else (f"OLS linear-prob, n={own.get('n_events')}, "
+                                else (f"OLS linear-prob + Platt calibration, n={own.get('n_events')}, "
                                       f"val AUC={own.get('auc_val')}, events {own.get('train_period')}"
                                       if isinstance(own, dict) and own.get("ok")
                                       else "calibration pending/insufficient")),
             "mr5b": mr5b_view.get("provenance"),
         }
         if sym.reversal_provenance == "fx_ce2" and self.frozen_ce2 is not None:
-            provenance["reversal_detail"] = "Frozen PV-1b CE2_M1_ce1_all8e OLS (AUC .803 val / .798 legacy, 2020-26)"
+            cal_txt = " + Platt calibration" if self.ce2_calibration else ""
+            provenance["reversal_detail"] = (
+                f"Frozen PV-1b CE2_M1_ce1_all8e OLS{cal_txt} (AUC .803 val / .798 legacy, 2020-26)")
         symbol_view = {
             "logical": logical,
             "class": sym.cls,
@@ -945,6 +960,9 @@ class StormRadarEngine:
                 "own_history_ok": bool(own.get("ok")) if sym.reversal_provenance != "fx_ce2" else None,
                 "own_auc_val": own.get("auc_val") if isinstance(own, dict) else None,
                 "own_n_events": own.get("n_events") if isinstance(own, dict) else None,
+                "own_calibration": own.get("calibration") if isinstance(own, dict) else None,
+                "own_calibration_metrics": (
+                    own.get("calibration_metrics") if isinstance(own, dict) else None),
                 "provenance": m.get("reversal_provenance"),
                 "training_history": th,
                 "short_history": bool(span_years < short_years),
@@ -976,6 +994,7 @@ class StormRadarEngine:
             "usd_strength": usd,
             "alerts": alerts,
             "calibration": calib,
+            "ce2_calibration": self.ce2_calibration,
             "symbols": symbol_views,
             "config_summary": {
                 "risk_usd": self.cfg.get("risk_usd", 100.0),

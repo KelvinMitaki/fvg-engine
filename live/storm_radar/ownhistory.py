@@ -17,7 +17,16 @@ from typing import Any
 from . import wavelet as WV
 from .bars import build_m15_from_arrays, detect_swings
 from .features import OWN_HISTORY_FEATS, build_event_features, feature_vector
-from .mathstats import auc_score, fit_ols, predict_ols
+from .mathstats import (
+    apply_platt,
+    auc_score,
+    brier,
+    clip,
+    fit_ols,
+    fit_platt,
+    logloss,
+    predict_ols,
+)
 from .mr5b import feature_row_at
 
 BLOCK = 64
@@ -388,20 +397,57 @@ def fit_own_history_model(X: list[list[float]], y: list[int],
     Xtr, ytr = X[:n_train], y[:n_train]
     Xva, yva = X[n_train:], y[n_train:]
     means, sds, coef = fit_ols(Xtr, ytr, ridge=ridge)
-    preds_va = [max(0.0, min(1.0, predict_ols(row, means, sds, coef))) for row in Xva]
+    preds_va_raw = [predict_ols(row, means, sds, coef) for row in Xva]
+    preds_va = [clip(v, 0.0, 1.0) for v in preds_va_raw]
     auc = auc_score(yva, preds_va)
-    brier = sum((preds_va[i] - yva[i]) ** 2 for i in range(len(yva))) / max(1, len(yva))
+    brier_val = brier(yva, preds_va)
     base_va = sum(yva) / max(1, len(yva))
+    # chronological out-of-fold raw scores for honest Platt probability calibration
+    n_folds = 4
+    oof_s: list[float] = []
+    oof_y: list[int] = []
+    for k in range(1, n_folds):
+        tr_end = int(n * k / n_folds)
+        te_end = int(n * (k + 1) / n_folds)
+        if tr_end < 100 or te_end <= tr_end:
+            continue
+        mk, sk, ck = fit_ols(X[:tr_end], y[:tr_end], ridge=ridge)
+        for i in range(tr_end, te_end):
+            oof_s.append(predict_ols(X[i], mk, sk, ck))
+            oof_y.append(y[i])
+    calibration = None
+    oof_metrics: dict[str, Any] = {}
+    if len(oof_s) >= 100:
+        a_cal, b_cal = fit_platt(oof_s, oof_y)
+        if math.isfinite(a_cal) and math.isfinite(b_cal) and b_cal > 0:
+            raw_oof = [clip(v, 0.0, 1.0) for v in oof_s]
+            cal_oof = [apply_platt(v, a_cal, b_cal) for v in oof_s]
+            calibration = {
+                "method": "platt",
+                "scheme": "chronological_oof_4fold",
+                "a": round(a_cal, 8),
+                "b": round(b_cal, 8),
+                "n_oof": len(oof_s),
+            }
+            oof_metrics = {
+                "auc_oof": round(auc_score(oof_y, raw_oof), 6),
+                "brier_oof_raw": round(brier(oof_y, raw_oof), 6),
+                "brier_oof_calibrated": round(brier(oof_y, cal_oof), 6),
+                "logloss_oof_raw": round(logloss(oof_y, raw_oof), 6),
+                "logloss_oof_calibrated": round(logloss(oof_y, cal_oof), 6),
+                "oof_base_rate": round(sum(oof_y) / len(oof_y), 6),
+                "oof_mean_calibrated": round(sum(cal_oof) / len(cal_oof), 6),
+            }
     # final fit on all events
     means2, sds2, coef2 = fit_ols(X, y, ridge=ridge)
     base = sum(y) / n
-    preds_train = [max(0.0, min(1.0, predict_ols(row, means2, sds2, coef2))) for row in X]
+    preds_train = [clip(predict_ols(row, means2, sds2, coef2), 0.0, 1.0) for row in X]
     train_auc = auc_score(y, preds_train)
-    return {
+    model = {
         "ok": True,
-        "version": 1,
+        "version": 2,
         "symbol": symbol,
-        "method": "OLS linear-probability (standardized, ridge)",
+        "method": "OLS linear-probability (standardized, ridge) + Platt calibration",
         "features": list(OWN_HISTORY_FEATS),
         "means": [round(v, 10) for v in means2],
         "sds": [round(v, 10) for v in sds2],
@@ -414,11 +460,14 @@ def fit_own_history_model(X: list[list[float]], y: list[int],
         "base_rate": round(base, 6),
         "val_base_rate": round(base_va, 6),
         "auc_val": round(auc, 6),
-        "brier_val": round(brier, 6),
+        "brier_val": round(brier_val, 6),
         "auc_train": round(train_auc, 6),
+        "calibration": calibration,
+        "calibration_metrics": oof_metrics,
         "train_period": list(date_range),
-        "provenance": "own-history MT5 M1 calibration (RL-1 level definitions, 240m R60_1.0 reversal)",
+        "provenance": "own-history MT5 M1 calibration (RL-1 level definitions, 240m R60_1.0 reversal; Platt-calibrated probabilities)",
     }
+    return model
 
 
 def calibrate_own_history(m1, panel, wpref, prv2, warmup: int, cfg: dict[str, Any],

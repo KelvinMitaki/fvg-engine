@@ -157,3 +157,74 @@ def safe_div(a: float, b: float, default: float = 0.0) -> float:
 
 def clip(v: float, lo: float, hi: float) -> float:
     return lo if v < lo else hi if v > hi else v
+
+
+def sigmoid(z: float) -> float:
+    if z >= 0:
+        ez = math.exp(-min(z, 700.0))
+        return 1.0 / (1.0 + ez)
+    ez = math.exp(max(z, -700.0))
+    return ez / (1.0 + ez)
+
+
+def fit_platt(scores: Sequence[float], labels: Sequence[int],
+              max_iter: int = 60, tol: float = 1e-10):
+    """Fit Platt scaling P(y=1)=sigmoid(a + b*score) by Newton-Raphson.
+
+    Returns (a, b). Calibration is fit on out-of-fold / held-out model scores.
+    """
+    n = len(scores)
+    if n < 20:
+        return 0.0, 0.0
+    a = 0.0
+    b = 1.0
+    for _ in range(max_iter):
+        g0 = g1 = h00 = h01 = h11 = 0.0
+        for s, y in zip(scores, labels):
+            p = sigmoid(a + b * s)
+            w = p * (1.0 - p)
+            e = y - p
+            g0 += e
+            g1 += e * s
+            h00 += w
+            h01 += w * s
+            h11 += w * s * s
+        h00 += 1e-9
+        h11 += 1e-9
+        det = h00 * h11 - h01 * h01
+        if abs(det) < 1e-18:
+            break
+        da = (h11 * g0 - h01 * g1) / det
+        db = (-h01 * g0 + h00 * g1) / det
+        # limit step for numerical stability
+        step = max(abs(da), abs(db))
+        if step > 5.0:
+            da *= 5.0 / step
+            db *= 5.0 / step
+        a += da
+        b += db
+        if abs(da) + abs(db) < tol:
+            break
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return 0.0, 0.0
+    return a, b
+
+
+def apply_platt(score: float, a: float, b: float) -> float:
+    return sigmoid(a + b * score)
+
+
+def brier(labels: Sequence[int], probs: Sequence[float]) -> float:
+    if not labels:
+        return 0.0
+    return sum((p - y) ** 2 for p, y in zip(probs, labels)) / len(labels)
+
+
+def logloss(labels: Sequence[int], probs: Sequence[float], eps: float = 1e-6) -> float:
+    if not labels:
+        return 0.0
+    s = 0.0
+    for p, y in zip(probs, labels):
+        q = min(1.0 - eps, max(eps, p))
+        s -= y * math.log(q) + (1 - y) * math.log(1.0 - q)
+    return s / len(labels)

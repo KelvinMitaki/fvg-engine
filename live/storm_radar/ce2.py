@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import hmm as HMM
-from .mathstats import predict_ols
+from .mathstats import apply_platt, predict_ols, sigmoid
 from .mr5b import feature_row_at, quad_values
 
 
@@ -31,7 +31,8 @@ def load_frozen_ce2(path: Path, model_name: str = "CE2_M1_ce1_all8e") -> dict[st
         return None
 
 
-def score_frozen_ce2(model: dict[str, Any], feats: dict[str, float]) -> float:
+def raw_frozen_ce2_score(model: dict[str, Any], feats: dict[str, float]) -> float:
+    """Raw (unclipped) linear-probability score from the frozen FX CE-2 model."""
     names = model["features"]
     means = model["means"]
     sds = model["sds"]
@@ -43,22 +44,36 @@ def score_frozen_ce2(model: dict[str, Any], feats: dict[str, float]) -> float:
             v = 0.0
         sd = sds[j] if j < len(sds) and sds[j] else 1.0
         s += coef[j] * (v - means[j]) / sd
-    return max(0.0, min(1.0, s))
+    return s
+
+
+def _calibrate_prob(raw: float, cal: dict[str, Any] | None) -> float:
+    if isinstance(cal, dict) and cal.get("method") == "platt":
+        a = float(cal.get("a", 0.0))
+        b = float(cal.get("b", 1.0))
+        return apply_platt(raw, a, b)
+    return max(0.0, min(1.0, raw))
+
+
+def score_frozen_ce2(model: dict[str, Any], feats: dict[str, float]) -> float:
+    raw = raw_frozen_ce2_score(model, feats)
+    return _calibrate_prob(raw, model.get("calibration"))
 
 
 def score_own_history(model: dict[str, Any], feats: dict[str, float]) -> float:
     names = model["features"]
     vec = [float(feats.get(f, 0.0)) for f in names]
-    s = predict_ols(vec, model["means"], model["sds"], model["coef"])
-    return max(0.0, min(1.0, s))
+    raw = predict_ols(vec, model["means"], model["sds"], model["coef"])
+    return _calibrate_prob(raw, model.get("calibration"))
 
 
-def risk_label(p: float, base_rate: float, band: float = 0.15) -> dict[str, Any]:
-    lo = max(0.0, base_rate - band)
-    hi = min(1.0, base_rate + band)
+def risk_label(p: float, base_rate: float | None = None, band: float | None = None,
+               low: float = 0.40, high: float = 0.78) -> dict[str, Any]:
+    lo = max(0.0, min(1.0, float(low)))
+    hi = max(lo + 1e-6, min(1.0, float(high)))
     if p < lo:
         label = "Low"
-    elif p > hi:
+    elif p >= hi:
         label = "High"
     else:
         label = "Medium"

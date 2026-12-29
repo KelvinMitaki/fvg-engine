@@ -251,13 +251,19 @@ function plainRisk(risk, hasBreak){
     const capped = (Number.isFinite(p) && p >= 0.85) ? "~85%+" : "~80%+";
     return {
       text:`High Reversal Risk (${capped})`, cls:"bad",
-      tip:"High chance of a pullback after this break. Odds are capped for readability and never a guarantee."
+      tip:"Calibrated probability at or above ~78% (display capped at ~80%+/~85%+). High chance of a pullback after this break — never a guarantee."
     };
   }
   if(risk.label === "Medium"){
-    return {text:"Moderate Risk", cls:"warn", tip:"Mixed odds of a pullback versus holding beyond the level."};
+    return {
+      text:"Moderate / Mixed Risk", cls:"warn",
+      tip:"Calibrated probability roughly 40–78% — mixed odds of a pullback versus holding beyond the level."
+    };
   }
-  return {text:"Low Risk (Likely to Hold)", cls:"ok", tip:"Lower chance of a quick pullback after this break."};
+  return {
+    text:"Low Reversal Risk", cls:"ok",
+    tip:"Calibrated probability below ~40% — lower-than-typical reversal risk. Not a guarantee."
+  };
 }
 function riskBadge(risk, hasBreak){
   const r = plainRisk(risk, hasBreak);
@@ -858,6 +864,22 @@ function renderBreaksTab(sym){
 }
 
 //--- collapsed details -----------------------------------------------------
+function calibrationDetail(sym){
+  const calib = (STATE.calibration?.models||[]).find(m=>m.logical===sym.logical) || {};
+  if(calib.provenance === "fx_ce2"){
+    const c = STATE.ce2_calibration;
+    if(c && c.method === "platt"){
+      const v = c.val_metrics || {}, l = c.legacy_check || {};
+      return `<span class="k">Probability calibration</span><span>Platt scaling (fit 2024–25: Brier ${fmt(v.brier_raw,4)}→${fmt(v.brier_calibrated,4)}; 2026 check ${fmt(l.brier_raw,4)}→${fmt(l.brier_calibrated,4)}; AUC unchanged ${fmt(v.auc,3)})</span>`;
+    }
+    return "";
+  }
+  const c = calib.own_calibration, m = calib.own_calibration_metrics || {};
+  if(c && c.method === "platt"){
+    return `<span class="k">Probability calibration</span><span>Platt scaling on chronological out-of-fold scores (n=${esc(c.n_oof)}; Brier ${fmt(m.brier_oof_raw,4)}→${fmt(m.brier_oof_calibrated,4)}; logloss ${fmt(m.logloss_oof_raw,4)}→${fmt(m.logloss_oof_calibrated,4)})</span>`;
+  }
+  return "";
+}
 function renderTechDetails(sym){
   const mr = sym.mr5b || {}, prov = sym.provenance || {}, model = sym.model || {};
   const calib = (STATE.calibration?.models||[]).find(m=>m.logical===sym.logical) || {};
@@ -889,7 +911,8 @@ function renderTechDetails(sym){
             <span class="k">Provenance</span><span>${esc(prov.reversal_detail||"—")}</span>
             ${ownAuc!=null ? `<span class="k">Validation AUC</span><span class="nums">${fmt(ownAuc,3)}${ownN!=null?` (n=${esc(ownN)})`:""}</span>` : ""}
             <span class="k">Model state</span><span>${model.exists ? (model.stale?`Needs recalibration${model.stale_reason?" — "+esc(model.stale_reason):""}`:"Ready") : "Not calibrated"}</span>
-            <span class="k">Display note</span><span>Risk odds are shown as capped plain-English categories (Low / Moderate / High 80%+, 85%+). Raw probability scores are intentionally hidden.</span>
+            <span class="k">Display note</span><span>Probabilities are Platt-calibrated. Bands: Low &lt;40%, Moderate/Mixed 40–78%, High ≥78% (display capped at ~80%+/~85%+). Raw probability scores are intentionally hidden.</span>
+            ${calibrationDetail(sym)}
           </div>
         </div>
       </div>
@@ -1148,7 +1171,7 @@ function renderFooter(){
   $("#footer").innerHTML = `
     <div class="footer">
       <b>Read-only trading cockpit.</b> No order placement, no trade execution, and no modification of the frozen PV-1b lockbox.
-      Move forecasts are risk/regime estimates, not directional advice; risk labels are capped plain-English categories from model outputs.
+      Move forecasts are risk/regime estimates, not directional advice; reversal probabilities are Platt-calibrated and shown as capped plain-English risk bands (Low &lt;40%, Moderate/Mixed 40–78%, High ≥78%).
       Expected moves are shown in pips for FX and broker points for indices/oil/metals; bps appear only as small secondary detail.
       Position sizing uses live broker TickSize/TickValue/volume rules — never FX pip math on indices, oil or metals.
       <span class="dim">Updated ${esc(STATE.generated_at_utc||"")} · v${esc(STATE.version||"")}</span>

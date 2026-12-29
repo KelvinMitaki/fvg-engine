@@ -1,0 +1,31 @@
+{
+  "a": -2.87018449,
+  "b": 5.66399117,
+  "fit_period": "val (2024-2025 CE-2 valid_8e events)",
+  "legacy_check": {
+    "auc": 0.801483,
+    "base_rate": 0.638692,
+    "brier_calibrated": 0.170202,
+    "brier_raw": 0.171407,
+    "logloss_calibrated": 0.511051,
+    "logloss_raw": 0.528757,
+    "mean_calibrated": 0.629434,
+    "mean_raw_clipped": 0.623848,
+    "n": 17921
+  },
+  "method": "platt",
+  "model_name": "CE2_M1_ce1_all8e",
+  "n_fit": 36764,
+  "note": "Calibrated probability = sigmoid(a + b * raw_OLS_score). Fit on 2024-2025 CE-2 validation rows; check on 2026 legacy. Frozen PV-1b files are read-only and 2027+ lockbox data were not used.",
+  "val_metrics": {
+    "auc": 0.805486,
+    "base_rate": 0.638804,
+    "brier_calibrated": 0.169967,
+    "brier_raw": 0.170494,
+    "logloss_calibrated": 0.508853,
+    "logloss_raw": 0.521768,
+    "mean_calibrated": 0.638804,
+    "mean_raw_clipped": 0.634475,
+    "n": 36764
+  }
+}

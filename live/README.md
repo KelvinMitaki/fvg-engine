@@ -115,8 +115,8 @@ python3 live/storm_radar.py --loop
 ## Interpretation notes / provenance
 
 - **MR-5b expected range** is expected realized volatility (RV) in bps for the next 1h / next 1d, converted to price/points using live mid and broker `Point`. It is a risk/regime estimate, not directional alpha. Mood thresholds are calibration-sample predicted-RV quantiles (default p33/p75); Calm ≤ p33, Stormy ≥ p75.
-- **FX reversal risk** is the frozen CE-2 all8e linear-probability output (uncalibrated; clipped 0..1). Labels are relative to the training base rate (~0.655): Low < base−0.15, High > base+0.15, else Medium. These are not trade signals. M15 swing / RTH levels are outside the original RL-1 level families and are marked as extrapolated in provenance.
-- **Non-FX reversal risk** comes from own-history calibration; if history is insufficient the dashboard shows `n/a` rather than inventing a score.
+- **FX reversal risk** is the frozen CE-2 all8e linear-probability model (PV-1b, read-only) with a Platt probability-calibration map in `live/models/ce2_calibration.json` fit on 2024–2025 validation events and checked on 2026 legacy (Brier 0.1714→0.1702, logloss 0.5288→0.5111; AUC unchanged). The dashboard shows absolute calibrated bands: **Low <40%**, **Moderate/Mixed 40–78%**, **High ≥78%** (capped display ~80%+/~85%+); raw probabilities are hidden. M15 swing / RTH levels are outside the original RL-1 families and marked as extrapolated. These are not trade signals.
+- **Non-FX reversal risk** comes from own-history calibration with Platt probability calibration fit on chronological out-of-fold scores (never in-sample); validation AUC and OOF Brier/logloss before/after calibration are shown in Technical Details. A 45% calibrated reversal probability is shown as Moderate/Mixed, never “Low/Likely to Hold”. If history is insufficient the dashboard shows `n/a` rather than inventing a score.
 - **Level state machine** uses completed M1 closes for primary break (first close strictly beyond the level, previous close not beyond), tracks touches/wicks before break, and evaluates 5–30m back-inside vs holding-outside after break. Session windows follow RL-1 conventions (Asia 17:00 prev–00:59 NY, London 01:00–07:59, NY 08:00–16:59; session date starts 17:00 NY). Index RTH is 09:30–16:00 NY. Rollover display: FX 17:00–18:59 NY, others 17:00–17:59 NY.
 - **Sizing** always uses live broker `TickSize`, `TickValue`, `Point`, `volume_min/step`, `stops_level` from `symbols.json`; FX pip math is never applied to indices, oil or metals. `TickValue` is assumed to be in account currency (as reported by MT5 for the account); check the contract/spec card and spec guard warnings.
 - **Spec guard** validates symbol resolution (exact alias match), positive tick/contract fields, trade mode, quote validity and compares key fields against a stored baseline (`live/state/spec_baseline.json`), warning if broker specs change.
@@ -132,7 +132,7 @@ python3 live/storm_radar.py --loop
 - `mr5b`: wavelet levels/window/stride, history refresh, recent panel/feature cache sizes.
 - `levels`: recent days loaded, min bars for session/day/week/month stats, swing lookback/keep/age, confluence ATR fraction, exhaustion thresholds.
 - `own_history`: ridge (per-sample L2), min events, validation fraction, refresh.
-- `ce2`: frozen model path/name, HMM artifact path, risk label band.
+- `ce2`: frozen model path/name, HMM artifact path, Platt calibration artifact path, absolute risk-label bands (`risk_label_low` 0.40, `risk_label_high` 0.78).
 - `server_tz` (`Europe/Athens` for Pepperstone EET/EU DST) and `ny_tz` (`America/New_York`). If your broker server uses another zone/DST rule, set both `server_tz` here and EA inputs `InpServerStdOffsetMin`/`InpServerEuDst`.
 
 ## Troubleshooting

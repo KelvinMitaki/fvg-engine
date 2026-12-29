@@ -59,8 +59,11 @@
   "ce2": {
     "model_name": "CE2_M1_ce1_all8e",
     "hmm_artifact": "live/models/ce2_hmm.json",
+    "calibration_artifact": "live/models/ce2_calibration.json",
     "frozen_models": "research/pv/PV1B_FROZEN_MODELS.json",
-    "risk_label_band": 0.15
+    "risk_label_band": 0.15,
+    "risk_label_low": 0.40,
+    "risk_label_high": 0.78
   },
   "news": {
     "high_importance_min": 3,

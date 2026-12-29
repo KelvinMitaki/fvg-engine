@@ -138,21 +138,26 @@ class SymbolRuntime:
                 same_count=same, win15_count=win15,
                 prefixes=None,
             )
-            band = float(self.cfg.section("ce2").get("risk_label_band", 0.15))
+            ce2_cfg = self.cfg.section("ce2")
+            label_low = float(ce2_cfg.get("risk_label_low", 0.40))
+            label_high = float(ce2_cfg.get("risk_label_high", 0.78))
             risk = None
             if self.sym.reversal_provenance == "fx_ce2" and self.frozen_ce2 is not None:
                 p = score_frozen_ce2(self.frozen_ce2, feats)
                 base = float(self.frozen_ce2.get("positive_rate", 0.5))
-                rl = risk_label(p, base, band)
+                rl = risk_label(p, low=label_low, high=label_high)
                 ext = (" (extrapolated: level outside RL-1 families)"
                        if ("swing" in ev.level_type or ev.level_type.startswith("rth_")) else "")
+                cal = self.frozen_ce2.get("calibration")
+                cal_txt = "Platt-calibrated" if isinstance(cal, dict) else "uncalibrated raw OLS"
                 risk = {
                     "available": True, "p": round(p, 4), "label": rl["label"],
                     "base_rate": round(base, 4),
                     "low_threshold": rl["low_threshold"],
                     "high_threshold": rl["high_threshold"],
                     "model": self.frozen_ce2.get("model_name", "CE2_M1_ce1_all8e"),
-                    "provenance": "FX CE-2 all8e frozen PV-1b (OLS linear-prob, uncalibrated)" + ext,
+                    "provenance": f"FX CE-2 all8e frozen PV-1b ({cal_txt})" + ext,
+                    "probability_calibration": cal_txt,
                     "event_key": ev.key, "level_type": ev.level_type,
                     "side": ev.side, "features_source": "recent 15m panel + MT5 calendar",
                 }
@@ -161,7 +166,9 @@ class SymbolRuntime:
                 if isinstance(own, dict) and own.get("ok"):
                     p = score_own_history(own, feats)
                     base = float(own.get("base_rate", 0.5))
-                    rl = risk_label(p, base, band)
+                    rl = risk_label(p, low=label_low, high=label_high)
+                    cal = own.get("calibration")
+                    cal_txt = "Platt-calibrated" if isinstance(cal, dict) else "uncalibrated raw OLS"
                     risk = {
                         "available": True, "p": round(p, 4), "label": rl["label"],
                         "base_rate": round(base, 4),
@@ -170,8 +177,9 @@ class SymbolRuntime:
                         "model": f"own_history_{self.sym.logical}",
                         "provenance": (
                             f"Own-history OLS linear-prob calibration from MT5 M1 "
-                            f"(n={own.get('n_events')}, val AUC={own.get('auc_val')}, "
+                            f"({cal_txt}; n={own.get('n_events')}, val AUC={own.get('auc_val')}, "
                             f"events {own.get('train_period', ['?','?'])[0]}..{own.get('train_period', ['?','?'])[1]})"),
+                        "probability_calibration": cal_txt,
                         "event_key": ev.key, "level_type": ev.level_type,
                         "side": ev.side,
                         "features_source": "recent 15m panel (HMM n/a for non-FX)",
