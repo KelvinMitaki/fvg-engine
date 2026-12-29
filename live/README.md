@@ -66,7 +66,7 @@ Inputs of interest:
 |---|---|---|
 | `InpOutSubdir` | `StormRadar` | output folder under `MQL5/Files` |
 | `InpSymbolMap` | explicit logical:candidates list | exact symbol resolution; no substring guessing. Edit `USOIL:Crude-F` or aliases for your broker |
-| `InpHistoryFrom` | `2024.01.01` | first M1 bar to seed. Broker history availability varies; non-FX on the tested demo starts 2024 |
+| `InpHistoryFrom` | `2024.01.01` | first M1 bar to seed. Use `2020.01.01` for deepest available history (on the tested Pepperstone demo, all 15 symbols expose M1 bars from 2020; first seeding downloads history and can take several minutes) |
 | `InpAutoHistory` | `true` | seeds `M1_<LOGICAL>.bin` on first run and appends closed bars |
 | `InpTimerSeconds` | `1` | quote/status heartbeat; seeding may temporarily block the timer while history downloads |
 | `InpNewsFutureDays` / `InpNewsPastDays` | `14` / `7` | MT5 economic calendar export window |
@@ -75,12 +75,14 @@ On first run, the EA seeds M1 history for all 15 symbols. **This can take a few 
 
 ### 2. Calibrate models
 
-Calibration is per symbol from the broker's own M1 binary history:
+Calibration is per symbol:
 
+- **FX7 history:** merges the full `data/research/bars/m1_bars_<SYMBOL>_M1.csv` 2020–2026 MT5 M1 history with the newest live binary M1 bars so the move forecast trains on ~7 years (or ~6y+ of actual broker history), not just the live seed window.
+- **Indices / oil / metals history:** uses the deepest Pepperstone MT5 M1 history available in the live binary (exported from 2020 where available). Training history source, exact date range, months and years are stored in each model and shown in the dashboard calibration table; symbols with under 1 year show an amber **Short history <1y** warning.
 - `MR-5b` for all 15 symbols: OLS on 15m NY trading-time panel (HAR4 + 10 quadratic + 10 causal db4 MODWT log energies, stride 8, 7352-interval warmup), targets next-1h and next-1d RV (bps).
 - Reversal risk:
-  - FX7: frozen PV-1b `CE2_M1_ce1_all8e` OLS linear-probability model (read-only from `research/pv/PV1B_FROZEN_MODELS.json`), features computed causally at first-crossing events.
-  - Non-FX (US30/US100/US500/US2000/USOIL/GOLD/SILVER/PLATINUM): own-history OLS linear-probability calibration on RL-1-style first-crossing events, label = primary reversal R60_1.0 within 240m, features = CE-style context + HAR4 + wavelet10; validation AUC on the last 30% time-ordered events is stored and shown in tooltips.
+  - FX7: frozen PV-1b `CE2_M1_ce1_all8e` OLS linear-probability model (read-only from `research/pv/PV1B_FROZEN_MODELS.json`), features computed causally at first-crossing events; dashboard shows `~0.80 (6y frozen)`.
+  - Non-FX (US30/US100/US500/US2000/USOIL/GOLD/SILVER/PLATINUM): own-history OLS linear-probability calibration on RL-1-style first-crossing events, label = primary reversal R60_1.0 within 240m, features = CE-style context + HAR4 + wavelet10; validation AUC on the last 30% time-ordered events is stored and shown in the dashboard calibration table.
 
 ```bash
 python3 live/storm_radar.py --calibrate
@@ -126,6 +128,7 @@ python3 live/storm_radar.py --loop
 
 - `symbols`: logical → broker + exact alias list + asset class + news currencies + reversal provenance (`fx_ce2` or `own_history`).
 - `risk_usd` (100), `sl_expected_range_mult` (1.0), `tp_r_multiples` ([1,2]), `range_warn_spread_multiple` (3.0).
+- `history`: FX research M1 CSV directory/pattern used to merge 2020–2026 FX history with live bars, and `short_history_warn_years` (default `1.0`) for the calibration-table amber warning.
 - `mr5b`: wavelet levels/window/stride, history refresh, recent panel/feature cache sizes.
 - `levels`: recent days loaded, min bars for session/day/week/month stats, swing lookback/keep/age, confluence ATR fraction, exhaustion thresholds.
 - `own_history`: ridge (per-sample L2), min events, validation fraction, refresh.

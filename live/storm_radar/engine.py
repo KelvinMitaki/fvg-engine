@@ -6,7 +6,7 @@ import math
 import threading
 import time
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -904,12 +904,36 @@ class StormRadarEngine:
         alerts = self._build_alerts(symbol_views, feed_health, global_upcoming, usd)
         # calibration status / model summaries
         calib_models = []
+        short_years = float(self.cfg.section("history").get("short_history_warn_years", 1.0))
         for sym in self.cfg.symbols:
             m = load_symbol_model(self.state_dir, sym.logical)
             if m is None:
-                calib_models.append({"logical": sym.logical, "exists": False})
+                calib_models.append({
+                    "logical": sym.logical, "exists": False,
+                    "short_history": False,
+                    "short_history_threshold": short_years,
+                })
                 continue
             own = m.get("own_history") or {}
+            th = m.get("training_history")
+            if not isinstance(th, dict) and isinstance(m.get("m1"), dict):
+                mk = m["m1"]
+                fk = mk.get("first_ny_key"); lk = mk.get("last_ny_key")
+                if fk and lk:
+                    fk = int(fk); lk = int(lk)
+                    fd = date.fromordinal(fk // 1440); ld = date.fromordinal(lk // 1440)
+                    days = max(0, (lk - fk) / 1440.0)
+                    yrs = days / 365.25
+                    th = {
+                        "start_date": fd.isoformat(), "end_date": ld.isoformat(),
+                        "span_days": round(days, 2),
+                        "span_months": round(yrs * 12, 2),
+                        "span_years": round(yrs, 3),
+                        "m1_rows": mk.get("rows"),
+                        "sources": ["MT5 live M1"],
+                        "source_summary": "MT5 live M1",
+                    }
+            span_years = float((th or {}).get("span_years", 0)) if isinstance(th, dict) else 0.0
             calib_models.append({
                 "logical": sym.logical,
                 "exists": True,
@@ -917,10 +941,14 @@ class StormRadarEngine:
                 "age_sec": max(0.0, time.time() - float(m.get("calibration_unix", 0))),
                 "mr5b_ok": bool((m.get("mr5b") or {}).get("ok")),
                 "mr5b_r2_1h": ((m.get("mr5b") or {}).get("targets") or {}).get("1h", {}).get("r2_train"),
+                "mr5b_r2_1d": ((m.get("mr5b") or {}).get("targets") or {}).get("1d", {}).get("r2_train"),
                 "own_history_ok": bool(own.get("ok")) if sym.reversal_provenance != "fx_ce2" else None,
                 "own_auc_val": own.get("auc_val") if isinstance(own, dict) else None,
                 "own_n_events": own.get("n_events") if isinstance(own, dict) else None,
                 "provenance": m.get("reversal_provenance"),
+                "training_history": th,
+                "short_history": bool(span_years < short_years),
+                "short_history_threshold": short_years,
             })
         with self.calib_lock:
             calib = {

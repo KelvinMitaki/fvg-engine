@@ -19,6 +19,11 @@
   "tp_r_multiples": [1.0, 2.0],
   "range_warn_spread_multiple": 3.0,
   "mood_quantiles": [0.33, 0.75],
+  "history": {
+    "fx_research_m1_dir": "data/research/bars",
+    "fx_research_m1_pattern": "m1_bars_{logical}_M1.csv",
+    "short_history_warn_years": 1.0
+  },
   "mr5b": {
     "wavelet_levels": 10,
     "wavelet_window": 96,

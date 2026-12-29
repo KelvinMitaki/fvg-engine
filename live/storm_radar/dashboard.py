@@ -922,15 +922,54 @@ function renderDataHealthDetails(sym){
     .replace(/history seeding pending/gi,"History seeding pending"));
   const symHealthWarns = plainHealthWarnings(health.warnings);
   const specWarns = plainSpecWarnings([...(spec.critical||[]), ...(spec.warnings||[]), ...(sym.spec_baseline_warnings||[])]);
+  const trainCell = (m) => {
+    const th = m.training_history;
+    if(!th || !th.start_date){
+      return `<span class="small muted">Training range unknown</span>`;
+    }
+    const years = Number(th.span_years||0);
+    const months = Number(th.span_months||years*12);
+    const s = th.start_date, e = th.end_date;
+    const y1 = s.slice(0,4), y2 = e.slice(0,4);
+    const warnYears = Number(m.short_history_threshold||1.0);
+    const isShort = !!m.short_history || years < warnYears;
+    let main, sub;
+    if(years >= 1){
+      main = `${years.toFixed(1)}y (${y1}–${y2})`;
+      sub = `${s} → ${e} · ${months.toFixed(1)} months`;
+    } else {
+      main = `${months.toFixed(1)}m (${s} → ${e})`;
+      sub = `${years.toFixed(2)} years${th.m1_rows!=null?` · ${Number(th.m1_rows).toLocaleString()} M1 bars`:""}`;
+    }
+    const rows = (years >= 1 && th.m1_rows!=null)
+      ? `<div class="small muted">${Number(th.m1_rows).toLocaleString()} M1 bars</div>` : "";
+    const src = th.source_summary ? `<div class="small muted" style="margin-top:2px">${esc(th.source_summary)}</div>` : "";
+    const warn = isShort
+      ? `<div style="margin-top:3px"><span class="badge warn" title="Training history shorter than ${warnYears} year — estimates may be unstable">Short history &lt;${warnYears}y</span></div>`
+      : "";
+    return `<div class="nums">${esc(main)}</div><div class="small muted">${esc(sub)}</div>${rows}${warn}${src}`;
+  };
   const modelRows = models.map(m=>{
-    const ok = m.exists && m.mr5b_ok && (m.own_history_ok!==false);
-    const forecast = m.exists ? (m.mr5b_ok?"Ready":"Pending") : "Not calibrated";
-    const rev = m.provenance === "fx_ce2"
-      ? "FX frozen model"
-      : (m.own_history_ok ? "Ready" : (m.exists ? "Pending" : "Not calibrated"));
-    const accuracy = m.own_auc_val!=null && m.own_history_ok ? fmt(m.own_auc_val,3) : (m.mr5b_r2_1h!=null ? "R² "+fmt(m.mr5b_r2_1h,2) : "—");
-    return `<tr><td><b>${esc(m.logical)}</b></td><td>${esc(forecast)}</td><td>${esc(rev)}</td><td class="nums">${esc(accuracy)}</td><td class="small muted">${esc(m.calibrated_at||"—")}</td></tr>`;
+    const isFx = m.provenance === "fx_ce2";
+    const r2h = m.mr5b_r2_1h, r2d = m.mr5b_r2_1d;
+    const forecastCell = m.exists && m.mr5b_ok && r2h!=null
+      ? `<div class="nums"><b>${fmt(r2h,3)}</b></div><div class="small muted">1h R²${r2d!=null?` · 24h ${fmt(r2d,3)}`:""}</div>`
+      : `<span class="small muted">${m.exists?"Pending":"Not calibrated"}</span>`;
+    let revCell;
+    if(isFx){
+      revCell = `<div class="nums"><b>~0.80 (6y frozen)</b></div><div class="small muted">frozen PV-1b model</div>`;
+    } else if(m.own_history_ok && m.own_auc_val!=null){
+      revCell = `<div class="nums"><b>${fmt(m.own_auc_val,3)}</b></div><div class="small muted">own-history AUC${m.own_n_events!=null?` · n=${esc(m.own_n_events)}`:""}</div>`;
+    } else {
+      revCell = `<span class="small muted">${m.exists?"Pending":"Not calibrated"}</span>`;
+    }
+    const shortRow = m.exists && m.short_history ? " style=\"background:#241b0b\"" : "";
+    return `<tr${shortRow}><td><b>${esc(m.logical)}</b></td><td>${forecastCell}</td><td>${revCell}</td><td>${trainCell(m)}</td><td class="small muted">${esc(m.calibrated_at||"—")}</td></tr>`;
   }).join("");
+  const shortModelNames = models.filter(m=>m.exists && m.short_history).map(m=>m.logical);
+  const shortNote = shortModelNames.length
+    ? `<div class="warn-box" style="margin:0 0 7px 0"><b>Short training history warning:</b> ${esc(shortModelNames.join(", "))} — under 1 year of training data. Treat their forecasts with extra caution.</div>`
+    : "";
   const upcoming = news.upcoming || [];
   const newsRows = upcoming.map(n=>{
     const m = n.minutes_until;
@@ -983,8 +1022,9 @@ function renderDataHealthDetails(sym){
       </div>
       <div class="divider"></div>
       <h4>Calibration status — all assets</h4>
-      <div class="table-wrap" style="max-height:260px"><table>
-        <thead><tr><th>Asset</th><th>Move forecast</th><th>Reversal model</th><th>Accuracy</th><th>Last calibrated</th></tr></thead>
+      ${shortNote}
+      <div class="table-wrap" style="max-height:420px"><table>
+        <thead><tr><th>Asset</th><th>Move Forecast (R²)</th><th>Reversal Model (AUC)</th><th>Training History</th><th>Last calibrated</th></tr></thead>
         <tbody>${modelRows}</tbody>
       </table></div>
       <div class="divider"></div>

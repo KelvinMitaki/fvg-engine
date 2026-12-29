@@ -183,9 +183,54 @@ def load_m1_tail_bin(path: Path, conv: WallClockConverter, recent_days: int) -> 
     return data
 
 
+def load_m1_research_csv(path: Path, conv: WallClockConverter,
+                         max_key: int | None = None) -> M1Data:
+    """Load research M1 CSV (time_server,time_ny,open,high,low,close,...).
+
+    Keeps rows with NY key < max_key when provided (used to merge 2020-2026
+    research history with the newer live MT5 binary without duplicates).
+    """
+    data = M1Data()
+    if not path.exists():
+        return data
+    last_key = -1
+    with path.open("r", newline="", encoding="utf-8", errors="replace") as f:
+        header = f.readline()
+        if not header:
+            return data
+        for line in f:
+            if not line or line[0] == "#":
+                continue
+            parts = line.rstrip("\r\n").split(",")
+            if len(parts) < 8:
+                continue
+            ts = _parse_ts(parts[0])
+            if ts <= 0:
+                continue
+            key = conv.server_to_ny_key(ts)
+            if max_key is not None and key >= max_key:
+                break
+            if key <= last_key:
+                continue
+            try:
+                o = float(parts[2]); h = float(parts[3])
+                l = float(parts[4]); c = float(parts[5])
+                vol = int(float(parts[6] or 0))
+                spread = int(float(parts[7] or 0))
+            except ValueError:
+                continue
+            if not (o > 0 and h > 0 and l > 0 and c > 0):
+                continue
+            last_key = key
+            data.append_row(ts, o, h, l, c, vol, spread, key)
+    return data
+
+
 def load_m1_full(path: Path, conv: WallClockConverter) -> M1Data:
     if path.suffix.lower() == ".bin":
         return load_m1_full_bin(path, conv)
+    if path.suffix.lower() == ".csv" and path.name.startswith("m1_bars_"):
+        return load_m1_research_csv(path, conv)
     data = M1Data()
     if not path.exists():
         return data
